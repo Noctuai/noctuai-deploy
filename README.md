@@ -1,0 +1,40 @@
+# Noctuai On-Premise Deployment & OT Security Audit Manifests (`v2.0.0`)
+
+Pre-trial inspectable **Docker Compose stacks**, Dual-NIC bootstrap scripts, declarative **Milestone / Bosch BVMS / Genetec / Modbus TCP** bridge configurations, output-muted **30-Day Shadow-Mode** overlay, **CycloneDX 1.5 SBOM**, and **Ed25519 (`k2026-prod-01`)** cryptographic verification manifests for the **[Noctuai](https://noctuai.com/)** on-premise industrial video analytics platform.
+
+Full Deployment Guide: **[noctuai.com/docs/quickstart-deployment](https://noctuai.com/docs/quickstart-deployment/)** · Request Free 30-Day Trial Key: **[noctuai.com/pricing](https://noctuai.com/pricing/)**
+
+---
+
+## 1. Verify Detached `Ed25519` Signatures (`k2026-prod-01`)
+
+Pinned Ed25519 Public Key (`k2026-prod-01`):
+`dbac50d666eee1672425429569a3592def48ad06421708ec7221a15cddb11af2`
+
+```bash
+# Verify full installer archive manifest (online.tar.gz & airgap.tar.zst)
+openssl pkeyutl -verify -pubin -inkey noctuai-k2026-prod-01.pub.pem \
+  -rawin -in SHA256SUMS.txt -sigfile SHA256SUMS.txt.sig
+
+# Verify individual scripts & compose files in this repository
+sha256sum -c DOWNLOADS.sha256 --ignore-missing
+```
+
+---
+
+## 2. Repository Contents
+
+| File | Description |
+| :--- | :--- |
+| `docker-compose.yml` | Hardened 10-service non-root stack (`read_only: true`, `cap_drop: ALL`, `no-new-privileges`, zero `docker.sock`, HTTPS `:8443` & MQTT TLS `:8883`, `--profile multi-gpu` / `gpu4`) |
+| `docker-compose.bridges.yml` | Vendor-maintained OT bridge containers for **Bosch BVMS** (`OPC UA :4840` / `RCP+ :5322`), **Genetec WebSDK**, and **Modbus TCP** (`:1502` PLC Slave or `ADAM-6060` / `ioLogik` relays) |
+| `bridges-mapping.yaml` | Declarative FAT/SAT I/O matrix mapping camera UUIDs & longitudinal tunnel near/far sub-zones to BVMS Virtual Inputs (`1..256`) and PLC Modbus Coils (`00011..00138`) |
+| `docker-compose.shadow.yml` | Zero-impact **30-Day Visual Web UI Shadow-Mode** (`0` VMS/SCADA/Modbus/messenger writes + live `:8443` bbox UI + 1-click SAT Summary PDF export) |
+| `docker-compose.ha.yml` | Dual-Hot `Active-Active` HA cluster deduplication overlay (`10 s` MQTT Leader Lease + `:50051` mTLS cross-node bus) |
+| `docker-compose.sso.yml` | Enterprise `OIDC / Entra ID / Keycloak` SSO & MFA ingress override (`oauth2-proxy` preserving Dual-NIC bind isolation) |
+| `install-online.sh` / `load-airgap-images.sh` | Root-once host UID/GID alignment (`10001/101/1883/999/1000`), CSPRNG secret & 397-day RSA-3072 SAN TLS generation, and pre-`docker load` `images.sha256` verification |
+| `images.sha256` & `sbom-sample.cdx.json` | Immutable OCI registry `@sha256:` manifest digests, air-gap `.tar.zst` tarball checksums, and CycloneDX 1.5 SBOM |
+
+## License
+
+Deployment manifests, scripts, and templates in this repository are licensed under the **Apache License 2.0** ([`LICENSE`](./LICENSE)). Noctuai runtime container images and encrypted AI model weights are licensed under the [Noctuai End User License Agreement (EULA)](https://noctuai.com/eula/).
