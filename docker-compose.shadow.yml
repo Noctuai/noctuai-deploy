@@ -1,0 +1,78 @@
+# Noctuai — Zero-Impact 30-Day Evaluation Visual Web UI Shadow-Mode (`docker-compose.shadow.yml`)
+# Mutes ALL external VMS (:9090 / MIP), SCADA relays, Modbus coils, SMTP, and messenger outputs
+# while keeping the local https://<HOST_IP>:8443 Web UI active with live annotated bbox JPEGs,
+# an explicit "SHADOW EVALUATION — OUTPUTS MUTED" operator banner, and 1-click export of the
+# 30-Day Shadow-Mode Trial / SAT Summary PDF (`GET /api/v2/reports/shadow-summary.pdf`).
+#
+# Full Visual Web UI Shadow-Mode:
+#   docker compose -f docker-compose.yml -f docker-compose.shadow.yml up -d
+# Optional isolated CLI worker alongside an existing stack:
+#   docker compose -f docker-compose.yml -f docker-compose.shadow.yml --profile shadow-cli up -d nct-vision-engine-shadow
+
+services:
+  nct-backend:
+    environment:
+      NCT_SHADOW_MODE: "true"
+      NCT_SUPPRESS_EXTERNAL_OUTPUTS: "true"
+      MILESTONE_EVENT_SERVER_HOST: ""
+      MILESTONE_MIP_REST_URL: ""
+
+  nct-self-serve-api:
+    environment:
+      NCT_SHADOW_MODE: "true"
+      NCT_ENABLE_SHADOW_SUMMARY_PDF: "true"
+
+  nct-frontend:
+    environment:
+      NCT_SHADOW_MODE: "true"
+
+  nct-vision-engine:
+    environment:
+      ENGINE_OPERATING_MODE: "shadow"
+
+  nct-vision-engine-shadow:
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
+    profiles: ["shadow-cli"]
+    container_name: nct-vision-engine-shadow
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    cpus: "2.0"
+    mem_limit: 3g
+    shm_size: "128m"
+    environment:
+      ENGINE_OPERATING_MODE: "shadow"
+      ENGINE_GPU_DEVICE_ID: "${NVIDIA_GPU_ID:-0}"
+      ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
+    command:
+      - "run-shadow"
+      - "--manifest"
+      - "/opt/noctuai/models/manifest.json"
+      - "--streams-json"
+      - "/run/noctuai/license/shadow_streams.json"
+      - "--license-key-file"
+      - "/run/noctuai/license/license.key"
+      - "--diagnostic-log"
+      - "/var/log/noctuai/shadow_events.jsonl"
+    volumes:
+      - ./models:/opt/noctuai/models:ro
+      - ./self-serve:/run/noctuai/license:ro
+      - nct_vision_shadow_logs:/var/log/noctuai
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${NVIDIA_GPU_ID:-0}"]
+              capabilities: [gpu, video]
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+volumes:
+  nct_vision_shadow_logs:

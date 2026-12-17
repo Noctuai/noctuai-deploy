@@ -1,0 +1,111 @@
+# Noctuai On-Premise VMS & Industrial SCADA Bridges (`docker-compose.bridges.yml`)
+# Connects Dual-Tier MQTT v2 (TLS :8883) events into Bosch BVMS, Genetec Security Center,
+# and Advantech ADAM-6060 / Moxa ioLogik Modbus TCP dry-contact relays.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.bridges.yml --profile bvms up -d
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "${DOCKER_LOG_MAX_SIZE:-50m}"
+    max-file: "${DOCKER_LOG_MAX_FILE:-5}"
+
+services:
+  nct-bvms-bridge:
+    image: ${NCT_BVMS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-bvms-bridge:2.0.0}
+    profiles: ["bvms", "all-bridges"]
+    restart: always
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    environment:
+      MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
+      MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
+      BVMS_PROTOCOL: "${BVMS_PROTOCOL:-opcua}"
+      BVMS_ENDPOINT: "${BVMS_ENDPOINT:-opc.tcp://10.20.10.15:4840}"
+      BVMS_SDK_PORT: "${BVMS_SDK_PORT:-5322}"
+      BVMS_TLS_TRUST_CERT: "${BVMS_TLS_TRUST_CERT:-/etc/noctuai/certs/bvms-server.crt}"
+      BVMS_USER: "${BVMS_USER:-}"
+      BVMS_PASSWORD: "${BVMS_PASSWORD:-}"
+      BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
+      BVMS_VIRTUAL_INPUT_MAP: "${BVMS_VIRTUAL_INPUT_MAP:-{\"cam-01:FireSmoke\":1}}"
+      BVMS_FAULT_VIRTUAL_INPUT: "${BVMS_FAULT_VIRTUAL_INPUT:-99}"
+      SUPPRESS_ON_MAINTENANCE_MUTE: "true"
+      LEADER_LEASE_SECONDS: "10"
+    volumes:
+      - ./certs:/etc/noctuai/certs:ro
+      - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
+      - nct_bvms_tmp:/tmp
+
+  nct-genetec-bridge:
+    image: ${NCT_GENETEC_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-genetec-bridge:2.0.0}
+    profiles: ["genetec", "all-bridges"]
+    restart: always
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    environment:
+      MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
+      MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
+      GENETEC_WEBSDK_URL: "${GENETEC_WEBSDK_URL:-https://10.20.10.20:4590/WebSdk}"
+      GENETEC_APP_ID: "${GENETEC_APP_ID:-}"
+      GENETEC_USER: "${GENETEC_USER:-}"
+      GENETEC_PASSWORD: "${GENETEC_PASSWORD:-}"
+      GENETEC_TLS_CA_CERT: "${GENETEC_TLS_CA_CERT:-/etc/noctuai/certs/genetec-server.crt}"
+      BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
+      GENETEC_EVENT_MAP_JSON: "${GENETEC_EVENT_MAP_JSON:-{\"cam-01:FireSmoke\":\"00000000-0000-0000-0000-000000000101\"}}"
+      SUPPRESS_ON_MAINTENANCE_MUTE: "true"
+      LEADER_LEASE_SECONDS: "10"
+    volumes:
+      - ./certs:/etc/noctuai/certs:ro
+      - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
+      - nct_genetec_tmp:/tmp
+
+  nct-modbus-bridge:
+    image: ${NCT_MODBUS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-modbus-bridge:2.0.0}
+    profiles: ["modbus", "all-bridges"]
+    restart: always
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    environment:
+      MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
+      MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
+      MODBUS_MODE: "${MODBUS_MODE:-client_coils}"
+      MODBUS_SERVER_PORT: "${MODBUS_SERVER_PORT:-1502}"
+      BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
+      MODBUS_TARGETS_JSON: "${MODBUS_TARGETS_JSON:-[{\"host\":\"10.20.10.40\",\"port\":502,\"unitId\":1,\"zoneOffset\":11,\"maxZones\":32}]}"
+      WATCHDOG_COIL: "1"
+      MAINTENANCE_MUTE_COIL: "2"
+      DEGRADED_COIL: "3"
+      SUPPRESS_ON_MAINTENANCE_MUTE: "true"
+      LEADER_LEASE_SECONDS: "10"
+    ports:
+      - "${MODBUS_BIND_IP:-127.0.0.1}:${MODBUS_SERVER_PORT:-1502}:1502"
+    volumes:
+      - ./certs:/etc/noctuai/certs:ro
+      - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
+      - nct_modbus_tmp:/tmp
+
+volumes:
+  nct_bvms_tmp:
+  nct_genetec_tmp:
+  nct_modbus_tmp:
+
+networks:
+  nct-internal:
+    driver: bridge

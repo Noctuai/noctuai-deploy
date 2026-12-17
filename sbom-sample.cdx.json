@@ -1,0 +1,358 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:7c42d9f8-8c2e-4f0b-93a1-6b19d204a512",
+  "version": 2,
+  "metadata": {
+    "timestamp": "2026-12-17T00:00:00Z",
+    "component": {
+      "type": "application",
+      "name": "noctuai-platform",
+      "version": "2.0.0",
+      "supplier": {
+        "name": "Noctuai Sp. z o.o.",
+        "url": ["https://noctuai.com"]
+      },
+      "licenses": [
+        {
+          "license": {
+            "name": "Noctuai Commercial EULA v2026.12 (permissive third-party OSS runtime only; 0 external LLM dependencies)"
+          }
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "container",
+      "name": "nct-gateway",
+      "version": "2.0.0",
+      "description": "Noctuai TLS reverse proxy built on Nginx 1.27.3-alpine",
+      "purl": "pkg:docker/library/nginx@1.27.3-alpine",
+      "licenses": [{ "license": { "id": "BSD-2-Clause" } }]
+    },
+    {
+      "type": "container",
+      "name": "postgres",
+      "version": "16.6-alpine",
+      "purl": "pkg:docker/library/postgres@16.6-alpine",
+      "licenses": [{ "license": { "id": "PostgreSQL" } }]
+    },
+    {
+      "type": "container",
+      "name": "apache-kafka",
+      "version": "4.0.0",
+      "purl": "pkg:docker/apache/kafka@4.0.0",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-mosquitto",
+      "version": "1.0.0",
+      "description": "Noctuai hardened MQTT TLS/ACL broker wrapper over upstream Eclipse Mosquitto 2.0.18",
+      "purl": "pkg:oci/eclipse-mosquitto@2.0.18",
+      "licenses": [{ "license": { "id": "EPL-2.0" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-backend",
+      "version": "2.4.1",
+      "description": "Event orchestrator & VMS connector core (Eclipse Temurin OpenJDK 21 / Spring Boot 3.4)",
+      "purl": "pkg:maven/org.springframework.boot/spring-boot@3.4.0",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-vision-engine",
+      "version": "4.0.0",
+      "description": "On-premise GPU video analytics pipeline and LicenseGuard runtime",
+      "purl": "pkg:oci/nct-vision-engine@4.0.0",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-renderer",
+      "version": "3.2.5",
+      "description": "Annotated event snapshot compositor and HTML/CSV report renderer",
+      "purl": "pkg:oci/nct-renderer@3.2.5",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-reporting",
+      "version": "1.3.1",
+      "description": "PostgreSQL incident persistence and retention enforcement service",
+      "purl": "pkg:oci/nct-reporting@1.3.1",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-self-serve-api",
+      "version": "4.0.0",
+      "description": "Air-gapped OpenAPI 3.1 gateway, offline license hot-reload, RetentionGuard, and local MCP bridge",
+      "purl": "pkg:oci/nct-self-serve-api@4.0.0",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-frontend",
+      "version": "2.0.0",
+      "description": "Local Noctuai Web Operator Console static SPA",
+      "purl": "pkg:oci/nct-web-ui@2.0.0",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-bvms-bridge",
+      "version": "2.0.0",
+      "description": "Bosch BVMS RCP+ / OPC UA MQTT-v2 Virtual Input connector",
+      "purl": "pkg:pypi/asyncua@1.1.5",
+      "licenses": [{ "license": { "id": "LGPL-3.0-or-later" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-genetec-bridge",
+      "version": "2.0.0",
+      "description": "Genetec Security Center REST WebSDK Custom Event bridge",
+      "purl": "pkg:pypi/httpx@0.28.1",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-modbus-bridge",
+      "version": "2.0.0",
+      "description": "Advantech ADAM-6060 / Moxa ioLogik E1214 Modbus TCP dry-contact bridge",
+      "purl": "pkg:pypi/pymodbus@3.7.4",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "name": "nvidia-cudnn-runtime",
+      "version": "9.5.1",
+      "purl": "pkg:generic/nvidia-cudnn-runtime@9.5.1",
+      "licenses": [{ "license": { "name": "NVIDIA Software License Agreement" } }]
+    },
+    {
+      "type": "library",
+      "name": "opencv-python-headless",
+      "version": "4.10.0.84",
+      "purl": "pkg:pypi/opencv-python-headless@4.10.0.84",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "uvicorn",
+      "version": "0.34.0",
+      "purl": "pkg:pypi/uvicorn@0.34.0",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "name": "httpx",
+      "version": "0.28.1",
+      "purl": "pkg:pypi/httpx@0.28.1",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "name": "pillow",
+      "version": "11.0.0",
+      "purl": "pkg:pypi/pillow@11.0.0",
+      "licenses": [{ "license": { "id": "MIT-CMU" } }]
+    },
+    {
+      "type": "library",
+      "name": "sqlalchemy",
+      "version": "2.0.36",
+      "purl": "pkg:pypi/sqlalchemy@2.0.36",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "name": "psycopg",
+      "version": "3.2.3",
+      "purl": "pkg:pypi/psycopg@3.2.3",
+      "licenses": [{ "license": { "id": "LGPL-3.0-or-later" } }]
+    },
+    {
+      "type": "library",
+      "name": "nvidia-cuda-runtime",
+      "version": "12.4.1",
+      "purl": "pkg:generic/nvidia-cuda-runtime@12.4.1",
+      "licenses": [{ "license": { "name": "NVIDIA Software License Agreement" } }]
+    },
+    {
+      "type": "library",
+      "name": "ffmpeg-libav",
+      "version": "7.1",
+      "purl": "pkg:generic/ffmpeg@7.1",
+      "licenses": [{ "license": { "id": "LGPL-2.1-or-later" } }]
+    },
+    {
+      "type": "library",
+      "name": "cpython",
+      "version": "3.12.7",
+      "purl": "pkg:generic/cpython@3.12.7",
+      "licenses": [{ "license": { "id": "PSF-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "fastapi",
+      "version": "0.115.6",
+      "purl": "pkg:pypi/fastapi@0.115.6",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "name": "pydantic",
+      "version": "2.10.3",
+      "purl": "pkg:pypi/pydantic@2.10.3",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "name": "pynacl",
+      "version": "1.5.0",
+      "purl": "pkg:pypi/pynacl@1.5.0",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "cryptography",
+      "version": "44.0.0",
+      "purl": "pkg:pypi/cryptography@44.0.0",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "paho-mqtt",
+      "version": "2.1.0",
+      "purl": "pkg:pypi/paho-mqtt@2.1.0",
+      "licenses": [{ "license": { "id": "EPL-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "pymodbus",
+      "version": "3.7.4",
+      "purl": "pkg:pypi/pymodbus@3.7.4",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "operating-system",
+      "name": "ubuntu-base-runtime",
+      "version": "24.04.1",
+      "description": "Base Linux container runtime libraries (glibc, libssl3, zlib1g, libgomp1, ca-certificates)",
+      "purl": "pkg:oci/ubuntu@24.04",
+      "licenses": [{ "license": { "id": "GPL-2.0-with-classpath-exception" } }]
+    },
+    {
+      "type": "library",
+      "name": "openssl",
+      "version": "3.0.13",
+      "purl": "pkg:deb/ubuntu/openssl@3.0.13-0ubuntu3",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "glibc",
+      "version": "2.39",
+      "purl": "pkg:deb/ubuntu/libc6@2.39-0ubuntu8",
+      "licenses": [{ "license": { "id": "LGPL-2.1-or-later" } }]
+    },
+    {
+      "type": "library",
+      "name": "nvidia-gpu-inference-runtime",
+      "version": "10.6.0",
+      "description": "Hardware-accelerated NVIDIA GPU inference runtime library",
+      "purl": "pkg:generic/nvidia-gpu-inference-runtime@10.6.0",
+      "licenses": [{ "license": { "name": "NVIDIA Software License Agreement" } }]
+    },
+    {
+      "type": "library",
+      "name": "nvidia-nvdec-video-sdk",
+      "version": "12.2.72",
+      "description": "Hardware H.264/H.265 RTSP decode acceleration runtime",
+      "purl": "pkg:generic/nvidia-video-codec@12.2.72",
+      "licenses": [{ "license": { "name": "NVIDIA Software License Agreement" } }]
+    },
+    {
+      "type": "library",
+      "name": "nvidia-nccl",
+      "version": "2.23.4",
+      "purl": "pkg:generic/nvidia-nccl@2.23.4",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "name": "pytorch-runtime",
+      "version": "2.5.1",
+      "purl": "pkg:pypi/torch@2.5.1",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "name": "numpy",
+      "version": "2.1.3",
+      "purl": "pkg:pypi/numpy@2.1.3",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "name": "grpcio",
+      "version": "1.68.0",
+      "purl": "pkg:pypi/grpcio@1.68.0",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "eclipse-temurin-jre",
+      "version": "21.0.5",
+      "purl": "pkg:generic/temurin-jre@21.0.5",
+      "licenses": [{ "license": { "id": "GPL-2.0-with-classpath-exception" } }]
+    },
+    {
+      "type": "library",
+      "name": "spring-security-core",
+      "version": "6.4.1",
+      "purl": "pkg:maven/org.springframework.security/spring-security-core@6.4.1",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "postgresql-jdbc",
+      "version": "42.7.4",
+      "purl": "pkg:maven/org.postgresql/postgresql@42.7.4",
+      "licenses": [{ "license": { "id": "BSD-2-Clause" } }]
+    },
+    {
+      "type": "library",
+      "name": "alpine-linux-musl",
+      "version": "1.2.5",
+      "purl": "pkg:apk/alpine/musl@1.2.5",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "name": "nginx-http-core",
+      "version": "1.27.3",
+      "purl": "pkg:generic/nginx@1.27.3",
+      "licenses": [{ "license": { "id": "BSD-2-Clause" } }]
+    },
+    {
+      "type": "library",
+      "name": "react-dom",
+      "version": "19.0.0",
+      "purl": "pkg:npm/react-dom@19.0.0",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "noctuai-local-multimodal-prompt-weights",
+      "version": "2.0.0",
+      "description": "Local encrypted GPU vision-language weights derived exclusively from permissive Apache-2.0 open-weights base components (0 external LLM API calls; full EU AI Act model provenance schedule provided under Mutual NDA)",
+      "purl": "pkg:oci/noctuai-local-prompt-weights@2.0.0",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    }
+  ]
+}

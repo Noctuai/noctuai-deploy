@@ -1,0 +1,63 @@
+# Noctuai Declarative VMS & PLC/SCADA FAT/SAT Pinout Matrix (`bridges-mapping.yaml`)
+# Mounted read-only at `/etc/noctuai/bridges-mapping.yaml` by `docker-compose.bridges.yml`.
+# Deterministically maps camera UUIDs, analytics, and polygon sub-zones (including longitudinal
+# near-field vs. far-field tunnel ventilation/deluge chainage zones on a single camera) to:
+#   - Bosch BVMS Virtual Inputs (1..256) via OPC UA (:4840) or RCP+ (:5322)
+#   - Genetec Security Center Custom Event GUIDs via WebSDK (:4590)
+#   - Modbus TCP Coils (00011..00138) & Confidence Holding Registers (40011..40138)
+
+schema: noctuai.bridges.mapping.v2
+
+supervision:
+  suppressOnMaintenanceMute: true
+  leaderLeaseSeconds: 10
+  bvmsFaultVirtualInput: 99        # Latches on OFFLINE LWT, STREAM_LOST, FRAME_FROZEN, or LENS_OCCLUDED
+  modbus:
+    watchdogCoil: 1                # 00001: 1000 ms pulse -> drops to 0 failsafe on 10 s LWT timeout
+    maintenanceMuteCoil: 2         # 00002: 1 while any hot-work / tunnel-wash inhibit is active
+    degradedFaultCoil: 3           # 00003: 1 while any camera reports STREAM_LOST or LENS_OCCLUDED
+
+mappings:
+  # 1. Industrial High-Bay / Extruder Hall Fire & Smoke
+  - cameraId: "cam-01"
+    externalStreamId: "a1100001-4b20-4c9a-9f10-000000000001"
+    description: "High-Bay Warehouse Aisle 04 (14 m ceiling)"
+    analytic: "FireSmoke"
+    subZone: "*"
+    bvmsVirtualInput: 11
+    modbusCoil: 11                 # Coil 00011 (1 = ACTIVE, 0 = CLEARED)
+    holdingRegisterConfidence: 40011
+    genetecCustomEventGuid: "00000000-0000-0000-0000-000000000101"
+
+  # 2. Loading Dock Low-Mount Camera (3.5 m) — Mixed-Pool PPE / Safety Suite
+  - cameraId: "cam-04"
+    externalStreamId: "a1100001-4b20-4c9a-9f10-000000000004"
+    description: "Forklift Dock Gate B (3.5 m mount)"
+    analytic: "PPE"
+    subZone: "dock-pedestrian-lane"
+    bvmsVirtualInput: 14
+    modbusCoil: 14                 # Coil 00014 (drives local stack-light beacon)
+    holdingRegisterConfidence: 40014
+    genetecCustomEventGuid: "00000000-0000-0000-0000-000000000104"
+
+  # 3. Highway Tunnel Longitudinal Chainage Sub-Zones (Single Camera -> Near vs. Far PLC Zones)
+  # Resolves perspective localization along 50-120 m camera spacing for jet-fan / deluge zoning:
+  - cameraId: "cam-14"
+    externalStreamId: "b2200014-7d31-4e8b-8a20-000000000014"
+    description: "North Bore KM 14+200 -> KM 14+255 (Near-Field Ventilation Zone VZ-14A)"
+    analytic: "FireSmokeTunnel"
+    subZone: "bore-north-km14-near"
+    bvmsVirtualInput: 21
+    modbusCoil: 21                 # Coil 00021 -> PLC Ventilation Zone VZ-14A (KM 14+200..14+255)
+    holdingRegisterConfidence: 40021
+    genetecCustomEventGuid: "00000000-0000-0000-0000-000000000121"
+
+  - cameraId: "cam-14"
+    externalStreamId: "b2200014-7d31-4e8b-8a20-000000000014"
+    description: "North Bore KM 14+255 -> KM 14+315 (Far-Field Ventilation Zone VZ-14B)"
+    analytic: "FireSmokeTunnel"
+    subZone: "bore-north-km14-far"
+    bvmsVirtualInput: 22
+    modbusCoil: 22                 # Coil 00022 -> PLC Ventilation Zone VZ-14B (KM 14+255..14+315)
+    holdingRegisterConfidence: 40022
+    genetecCustomEventGuid: "00000000-0000-0000-0000-000000000122"

@@ -1,0 +1,92 @@
+# Noctuai Dual-Hot Active-Active HA & Multi-GPU Cluster Bus Overlay (`docker-compose.ha.yml`)
+# Pairs two isolated host nodes (`node-a` primary + `node-b` secondary, separate local
+# PostgreSQL & Kafka instances) with 10 s MQTT Leader Lease failover (< 2 s handoff),
+# mTLS gRPC cluster bus (`:50051` bound strictly to `GATEWAY_BIND_IP` on NIC 2), and
+# cross-GPU / cross-node event deduplication before dispatching Milestone :9090,
+# Bosch BVMS, Genetec, or Modbus TCP relays.
+# Standalone HA validation works both with and without `-f docker-compose.bridges.yml`:
+#   Node A: NCT_NODE_ID=node-a NCT_CLUSTER_ROLE=primary docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
+#   Node B: NCT_NODE_ID=node-b NCT_CLUSTER_ROLE=secondary NCT_PEER_MQTT_URL=ssl://<NODE_A_NIC2_IP>:8883 docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
+
+services:
+  nct-backend:
+    ports:
+      - "${GATEWAY_BIND_IP:-127.0.0.1}:${NCT_CLUSTER_BUS_PORT:-50051}:50051" # Dual-NIC safe mTLS cluster bus on NIC 2
+    environment:
+      NCT_HA_MODE: "active_active"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_LEADER_LEASE_TTL_S: "${NCT_LEADER_LEASE_TTL_S:-10}"
+      NCT_LEADER_HEARTBEAT_MS: "${NCT_LEADER_HEARTBEAT_MS:-2000}"
+      NCT_PEER_MQTT_URL: "${NCT_PEER_MQTT_URL:-ssl://node-b.ot.local:8883}"
+      NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CLUSTER_BUS_TLS_CERT: "/etc/noctuai/certs/tls.crt"
+      NCT_CLUSTER_BUS_TLS_KEY: "/etc/noctuai/certs/tls.key"
+      NCT_CLUSTER_BUS_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      NCT_CONFIG_SYNC_MODE: "gitops_json_pull"
+      NCT_CONFIG_SYNC_PEER_URL: "${NCT_CONFIG_SYNC_PEER_URL:-}"
+      NCT_MILESTONE_HA_LEASE_ENABLED: "true"
+      NCT_MILESTONE_DEDUP_KEY: "externalStreamId:analytic:dedupKey"
+
+  nct-vision-engine:
+    environment:
+      NCT_HA_MODE: "active_active"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CROSS_GPU_CORROBORATION: "true"
+
+  nct-vision-engine-gpu1:
+    environment:
+      NCT_HA_MODE: "active_active"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CROSS_GPU_CORROBORATION: "true"
+
+  nct-vision-engine-gpu2:
+    environment:
+      NCT_HA_MODE: "active_active"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CROSS_GPU_CORROBORATION: "true"
+
+  nct-vision-engine-gpu3:
+    environment:
+      NCT_HA_MODE: "active_active"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CROSS_GPU_CORROBORATION: "true"
+
+  nct-bvms-bridge:
+    image: ${NCT_BVMS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-bvms-bridge:2.0.0}
+    profiles: ["bvms", "all-bridges"]
+    environment:
+      NCT_HA_LEASE_ENABLED: "true"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_PEER_MQTT_URL: "${NCT_PEER_MQTT_URL:-ssl://node-b.ot.local:8883}"
+      NCT_LEADER_LEASE_TTL_S: "${NCT_LEADER_LEASE_TTL_S:-10}"
+      NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
+
+  nct-genetec-bridge:
+    image: ${NCT_GENETEC_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-genetec-bridge:2.0.0}
+    profiles: ["genetec", "all-bridges"]
+    environment:
+      NCT_HA_LEASE_ENABLED: "true"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_PEER_MQTT_URL: "${NCT_PEER_MQTT_URL:-ssl://node-b.ot.local:8883}"
+      NCT_LEADER_LEASE_TTL_S: "${NCT_LEADER_LEASE_TTL_S:-10}"
+      NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
+
+  nct-modbus-bridge:
+    image: ${NCT_MODBUS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-modbus-bridge:2.0.0}
+    profiles: ["modbus", "all-bridges"]
+    environment:
+      NCT_HA_LEASE_ENABLED: "true"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_PEER_MQTT_URL: "${NCT_PEER_MQTT_URL:-ssl://node-b.ot.local:8883}"
+      NCT_LEADER_LEASE_TTL_S: "${NCT_LEADER_LEASE_TTL_S:-10}"
+      NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"

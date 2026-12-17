@@ -1,0 +1,47 @@
+# Noctuai Enterprise OIDC / SSO / MFA Ingress Override (`docker-compose.sso.yml`)
+# Exposes `oauth2-proxy` on HTTPS :443 at deterministic internal bridge IP `172.29.40.250`
+# while overriding `nct-gateway` to zero external ports (`!override []`) so LAN clients
+# cannot bypass OIDC/MFA via `:8443`, and pinning `OAUTH2_TRUSTED_PROXY_CIDR=172.29.40.250/32`.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.sso.yml up -d
+
+services:
+  nct-gateway:
+    ports: !override []
+    environment:
+      OAUTH2_TRUSTED_PROXY_CIDR: "${OAUTH2_TRUSTED_PROXY_CIDR:-172.29.40.250/32}"
+
+  oauth2-proxy:
+    image: ${NCT_OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.7.1@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3}
+    restart: always
+    hostname: oauth2-proxy
+    user: "65532:65532"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks:
+      nct-internal:
+        ipv4_address: "${OAUTH2_PROXY_INTERNAL_IP:-172.29.40.250}"
+    ports:
+      - "${GATEWAY_BIND_IP:-127.0.0.1}:${SSO_PROXY_PORT:-443}:4443" # Preserves Dual-NIC isolation (never binds NIC 1 Camera VLAN)
+    environment:
+      OAUTH2_PROXY_PROVIDER: "oidc"
+      OAUTH2_PROXY_OIDC_ISSUER_URL: "${OIDC_ISSUER_URL:?Set OIDC_ISSUER_URL in .env}"
+      OAUTH2_PROXY_CLIENT_ID: "${OIDC_CLIENT_ID:?Set OIDC_CLIENT_ID in .env}"
+      OAUTH2_PROXY_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:?Set OIDC_CLIENT_SECRET in .env}"
+      OAUTH2_PROXY_COOKIE_SECRET: "${OAUTH2_COOKIE_SECRET:?Set 32-byte OAUTH2_COOKIE_SECRET in .env}"
+      OAUTH2_PROXY_UPSTREAMS: "https://nct-gateway:8443/"
+      OAUTH2_PROXY_SSL_UPSTREAM_INSECURE_SKIP_VERIFY: "false"
+      OAUTH2_PROXY_PROVIDER_CA_FILES: "/etc/noctuai/certs/ca.crt"
+      OAUTH2_PROXY_HTTPS_ADDRESS: "0.0.0.0:4443"
+      OAUTH2_PROXY_TLS_CERT_FILE: "/etc/noctuai/certs/sso.crt"
+      OAUTH2_PROXY_TLS_KEY_FILE: "/etc/noctuai/certs/sso.key"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_EMAIL_DOMAINS: "${OIDC_ALLOWED_DOMAINS:-*}"
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
+      OAUTH2_PROXY_COOKIE_SAMESITE: "lax"
+    volumes:
+      - ./certs:/etc/noctuai/certs:ro
+    depends_on:
+      nct-gateway:
+        condition: service_started

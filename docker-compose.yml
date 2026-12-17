@@ -1,0 +1,391 @@
+# Noctuai On-Premise Production Compose Stack (v2.0.0)
+# Hardened for OT / NIS2: explicit non-root UIDs across all runtime containers,
+# no-new-privileges, cap_drop ALL, bounded JSON log rotation (50m x 5),
+# zero docker.sock mount, HTTPS :8443 & MQTT TLS :8883 default (cleartext :8088/:1883 disabled).
+# Override any *_IMAGE env var with an enterprise registry `@sha256:` digest in `.env`.
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "${DOCKER_LOG_MAX_SIZE:-50m}"
+    max-file: "${DOCKER_LOG_MAX_FILE:-5}"
+
+services:
+  postgres:
+    image: ${NCT_POSTGRES_IMAGE:-postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef}
+    restart: always
+    hostname: postgresql
+    user: "999:999"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-noctuai}
+      APP_USER: ${APP_USER:-integrator}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      APP_DB: ${APP_DB:-nctintegration}
+      REPORTING_DB: ${REPORTING_DB:-nctreporting}
+    volumes:
+      - ./nct-pgdata:/var/lib/postgresql/data
+      - ./initdb.sh:/docker-entrypoint-initdb.d/initdb.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$APP_USER -d $$APP_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nct-mosquitto:
+    image: ${NCT_MOSQUITTO_IMAGE:-registry.noctuai.com/nct/nct-mosquitto:1.0.0}
+    restart: always
+    hostname: mosquitto
+    user: "1883:1883"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    ports:
+      - "${MQTT_BIND_IP:-127.0.0.1}:${MQTT_TLS_PORT:-8883}:8883" # Safe Dual-NIC default; set MQTT_BIND_IP to NIC 2 SCADA IP
+    volumes:
+      - ./certs:/mosquitto/certs:ro
+      - ./mosquitto/config:/mosquitto/config:ro
+      - nct_mosquitto_data:/mosquitto/data
+      - nct_mosquitto_tmp:/tmp
+
+  kafka:
+    image: ${NCT_KAFKA_IMAGE:-apache/kafka:4.0.0@sha256:3f7b939115cd4872e9cee9369d80bd69712fde55f9902f46d793f64848dedc75}
+    restart: always
+    hostname: kafka
+    user: "1000:1000"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    volumes:
+      - ./kafka_data:/tmp/kraft-combined-logs
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: "PLAINTEXT://:19092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:19092"
+      KAFKA_LOG_RETENTION_MS: ${KAFKA_LOG_RETENTION_MS:-120000}
+
+  nct-backend:
+    image: ${NCT_BACKEND_IMAGE:-registry.noctuai.com/nct/nct-standalone-integrator:2.4.1}
+    restart: always
+    hostname: nct-backend
+    user: "10001:10001"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      nct-mosquitto:
+        condition: service_started
+    environment:
+      LICENSING_TYPE: offline
+      LICENSING_OFFLINE_TOKEN: ${LICENSING_OFFLINE_TOKEN:-file:/run/noctuai/license/license.key}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      LOG_PATH: /var/log/noctuai
+      NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
+      MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
+      MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
+      MILESTONE_EVENT_SERVER_HOST: "${MILESTONE_EVENT_SERVER_HOST:-}"
+      MILESTONE_EVENT_SERVER_PORT: "${MILESTONE_EVENT_SERVER_PORT:-9090}"
+      MILESTONE_MIP_REST_URL: "${MILESTONE_MIP_REST_URL:-}"
+      MILESTONE_MIP_CLIENT_ID: "${MILESTONE_MIP_CLIENT_ID:-}"
+      MILESTONE_MIP_CLIENT_SECRET: "${MILESTONE_MIP_CLIENT_SECRET:-}"
+    read_only: true
+    volumes:
+      - ./self-serve:/run/noctuai/license:ro
+      - ./certs:/etc/noctuai/certs:ro
+      - nct_backend_tmp:/tmp
+      - nct_backend_logs:/var/log/noctuai
+
+  nct-vision-engine:
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
+    restart: always
+    hostname: nct-vision-engine
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    shm_size: "256m"
+    logging: *default-logging
+    depends_on:
+      nct-backend:
+        condition: service_started
+    environment:
+      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
+      NVIDIA_GPU_ID: "${NVIDIA_GPU_ID:-0}"
+      ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
+      ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
+      NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CROSS_GPU_CORROBORATION: "${NCT_CROSS_GPU_CORROBORATION:-true}"
+      CAMERA_SHARD_INDEX: "0"
+      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:-1}"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${NVIDIA_GPU_ID:-0}"]
+              capabilities: [gpu, video]
+    volumes:
+      - ./models:/opt/noctuai/models:ro
+      - ./self-serve:/run/noctuai/license:ro
+      - ./vpa-data/output:/workspace/output
+      - nct_vision_tmp:/tmp
+      - nct_vision_logs:/var/log/noctuai
+
+  # Optional Multi-GPU Worker for 2× RTX A4500/L4 2U nodes (--profile multi-gpu)
+  nct-vision-engine-gpu1:
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
+    profiles: ["multi-gpu"]
+    restart: always
+    hostname: nct-vision-engine-gpu1
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    shm_size: "256m"
+    logging: *default-logging
+    depends_on:
+      nct-backend:
+        condition: service_started
+    environment:
+      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
+      NVIDIA_GPU_ID: "1"
+      ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
+      ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
+      NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CROSS_GPU_CORROBORATION: "${NCT_CROSS_GPU_CORROBORATION:-true}"
+      CAMERA_SHARD_INDEX: "1"
+      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:-2}"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["1"]
+              capabilities: [gpu, video]
+    volumes:
+      - ./models:/opt/noctuai/models:ro
+      - ./self-serve:/run/noctuai/license:ro
+      - ./vpa-data/output:/workspace/output
+      - nct_vision_gpu1_tmp:/tmp
+      - nct_vision_gpu1_logs:/var/log/noctuai
+
+  # Optional Multi-GPU Workers for 4× single-slot NVIDIA L4/T4 2U or 4× RTX A4500 4U nodes (--profile multi-gpu --profile gpu4)
+  nct-vision-engine-gpu2:
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
+    profiles: ["gpu4"]
+    restart: always
+    hostname: nct-vision-engine-gpu2
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    shm_size: "256m"
+    logging: *default-logging
+    depends_on:
+      nct-backend:
+        condition: service_started
+    environment:
+      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
+      NVIDIA_GPU_ID: "2"
+      ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
+      ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
+      NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CROSS_GPU_CORROBORATION: "${NCT_CROSS_GPU_CORROBORATION:-true}"
+      CAMERA_SHARD_INDEX: "2"
+      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:-4}"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["2"]
+              capabilities: [gpu, video]
+    volumes:
+      - ./models:/opt/noctuai/models:ro
+      - ./self-serve:/run/noctuai/license:ro
+      - ./vpa-data/output:/workspace/output
+      - nct_vision_gpu2_tmp:/tmp
+      - nct_vision_gpu2_logs:/var/log/noctuai
+
+  nct-vision-engine-gpu3:
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
+    profiles: ["gpu4"]
+    restart: always
+    hostname: nct-vision-engine-gpu3
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    shm_size: "256m"
+    logging: *default-logging
+    depends_on:
+      nct-backend:
+        condition: service_started
+    environment:
+      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
+      NVIDIA_GPU_ID: "3"
+      ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
+      ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
+      NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
+      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
+      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
+      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
+      NCT_CROSS_GPU_CORROBORATION: "${NCT_CROSS_GPU_CORROBORATION:-true}"
+      CAMERA_SHARD_INDEX: "3"
+      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:-4}"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["3"]
+              capabilities: [gpu, video]
+    volumes:
+      - ./models:/opt/noctuai/models:ro
+      - ./self-serve:/run/noctuai/license:ro
+      - ./vpa-data/output:/workspace/output
+      - nct_vision_gpu3_tmp:/tmp
+      - nct_vision_gpu3_logs:/var/log/noctuai
+
+  nct-renderer:
+    image: ${NCT_RENDERER_IMAGE:-registry.noctuai.com/nct/nct-renderer:3.2.5}
+    restart: always
+    hostname: nct-renderer
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    environment:
+      STORAGE_MINUTES_TO_LEAVE: ${STORAGE_MINUTES_TO_LEAVE:-30}
+    volumes:
+      - ./vpa-data/output:/workspace/output
+      - nct_renderer_tmp:/tmp
+
+  nct-reporting:
+    image: ${NCT_REPORTING_IMAGE:-registry.noctuai.com/nct-reporting/nct-reporting:1.3.1}
+    restart: always
+    hostname: nct-reporting
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    volumes:
+      - nct_reporting_tmp:/tmp
+
+  nct-self-serve-api:
+    # 100% local on-LAN service: offline license hot-reload, RetentionGuard, OpenAPI 3.1, MCP & PDF exports (0 internet calls)
+    image: ${NCT_SELF_SERVE_IMAGE:-registry.noctuai.com/nct/nct-self-serve-api:4.0.0}
+    restart: always
+    hostname: nct-self-serve-api
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    environment:
+      NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
+    volumes:
+      - ./self-serve:/data/self-serve # rw required exclusively for local license hot-reload atomic replace
+      - ./vpa-data/output/reports:/data/reports
+      - nct_api_tmp:/tmp
+
+  nct-frontend:
+    image: ${NCT_FRONTEND_IMAGE:-registry.noctuai.com/nct/nct-web-ui:2.0.0}
+    restart: always
+    hostname: nct-frontend
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    environment:
+      NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
+    volumes:
+      - nct_frontend_tmp:/tmp
+
+  nct-gateway:
+    image: ${NCT_GATEWAY_IMAGE:-registry.noctuai.com/nct/nct-gateway:2.0.0}
+    restart: always
+    hostname: nct-gateway
+    user: "101:101"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-internal"]
+    logging: *default-logging
+    environment:
+      OAUTH2_TRUSTED_PROXY_CIDR: "${OAUTH2_TRUSTED_PROXY_CIDR:-127.0.0.1/32}"
+    ports:
+      - "${GATEWAY_BIND_IP:-127.0.0.1}:${GATEWAY_TLS_PORT:-8443}:8443" # Safe Dual-NIC default; set GATEWAY_BIND_IP to NIC 2 IP
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+      - ./vpa-data/output/reports:/data/images:ro
+      - nct_gateway_run:/var/run
+      - nct_gateway_cache:/var/cache/nginx
+
+volumes:
+  nct_mosquitto_data:
+  nct_mosquitto_tmp:
+  nct_vision_tmp:
+  nct_vision_gpu1_tmp:
+  nct_vision_gpu2_tmp:
+  nct_vision_gpu3_tmp:
+  nct_vision_logs:
+  nct_vision_gpu1_logs:
+  nct_vision_gpu2_logs:
+  nct_vision_gpu3_logs:
+  nct_backend_logs:
+  nct_backend_tmp:
+  nct_renderer_tmp:
+  nct_reporting_tmp:
+  nct_api_tmp:
+  nct_frontend_tmp:
+  nct_gateway_run:
+  nct_gateway_cache:
+
+networks:
+  nct-internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: "${NCT_INTERNAL_SUBNET:-172.29.40.0/24}"
