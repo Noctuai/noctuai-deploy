@@ -1,11 +1,2 @@
-# Noctuai On-Premise Platform — Official Release Checksums (v2.0.0)
-# Release Signing Public Key (Ed25519, kid: k2026-prod-01):
-# dbac50d666eee1672425429569a3592def48ad06421708ec7221a15cddb11af2
-#
-# Verify archive integrity BEFORE unpacking:
-#   sha256sum -c SHA256SUMS.txt --ignore-missing
-# Verify detached Ed25519 signature (SHA256SUMS.txt.sig):
-#   openssl pkeyutl -verify -pubin -inkey noctuai-k2026-prod-01.pub.pem -rawin -in SHA256SUMS.txt -sigfile SHA256SUMS.txt.sig
-
-c77b73cf25e07b49afbd12b1323bf7825ad6c7e3fcb47ece2dcd1c1d4d3479fe  noctuai-2.0.0-online.tar.gz
-0407afd1755d8dd062e140e1b802cb05616dcb80b52bf7d200340fcf398e1ec1  noctuai-2.0.0-airgap.tar.zst
+80af42fef7c12272481a24324496cbd5ba2970f13eab1c22df9d61ffe75470de  noctuai-2.0.0-online.tar.gz
+e3e08b3e192b861d72ad977e3410675b1c4d65ffedc4c10d1a92c6ba649253a9  noctuai-2.0.0-airgap.tar.zst

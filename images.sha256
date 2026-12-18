@@ -9,29 +9,22 @@
 # apache/kafka:4.0.0@sha256:3f7b939115cd4872e9cee9369d80bd69712fde55f9902f46d793f64848dedc75
 # registry.noctuai.com/nct/nct-mosquitto:1.0.0@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
 # registry.noctuai.com/nct/nct-standalone-integrator:2.4.1@sha256:618555eccbb1d09adcb71a727fb13ef7d024285ab3faca9fe1efde58e8527218
-# registry.noctuai.com/nct/nct-vision-engine:4.0.0@sha256:367c2d8520e984dcb2792a77e49d35bed365ab01c4db8857e3c04cbe2b97609f
+# registry.noctuai.com/nct/nct-vision-engine:4.0.1@sha256:2469207fcbe9744748b33046686204ac7dcac59ee8517db8859cc1f487372b3d
 # registry.noctuai.com/nct/nct-renderer:3.2.5@sha256:23a9b2f9daa1e3d76bd17f0217bac5b6ea7444c20a7b6f4ae781ed9518a60aed
+# registry.noctuai.com/nct/nct-renderer-reporting:3.2.5@sha256:24808644258f9f6710e4c8f54b796a61f8a425352f87f55a3a945579a17b2a0b
 # registry.noctuai.com/nct-reporting/nct-reporting:1.3.1@sha256:c42a5840011e31b337a9b906526b0e7e53a9a21c8eab9d6a21834139cf64206e
-# registry.noctuai.com/nct/nct-self-serve-api:4.0.0@sha256:ee4c833bb2c82fbd1bf2024a4ade9d9ee4fbc5348290b48c0f8f8d5f00860e02
-# registry.noctuai.com/nct/nct-web-ui:2.0.0@sha256:7e88f239732e93f16972e8b7038d3d44e0526223d41d512c62f4782ba6b7d036
-# registry.noctuai.com/nct/nct-gateway:2.0.0@sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00
-# registry.noctuai.com/nct/nct-bvms-bridge:2.0.0@sha256:94e0c8d27a51b36f0e49c812a7d53b9f8024e61c3d98a745b20f6c1e89a34d72
-# registry.noctuai.com/nct/nct-genetec-bridge:2.0.0@sha256:5b3e91a4c802d76f19a4e538b2c70d91e64f8a23c51b79d04e82a6f319c4b5e8
-# registry.noctuai.com/nct/nct-modbus-bridge:2.0.0@sha256:d72a64f18e39b05c41d8a726f903c5e1b847d209a63e51c87f04b92da318e6c4
+# registry.noctuai.com/nct/nct-self-serve-api:4.0.2@sha256:3864a568fa64bdd0b315ca32bea2abf4ea6902e0ece08b98b3b297e96cdde1ff
+# registry.noctuai.com/nct/nct-web-ui:2.0.1@sha256:d95e2def404f242e6618841b57be047cd3d3da9f96eecc0d31e7f54bf0d0fb67
+# registry.noctuai.com/nct/nct-gateway:2.0.0@sha256:2b3276b0136877311dd05406397d99d92fae75a61fa9f4abfe1c58286ea00a5e
+# registry.noctuai.com/nct/nct-bvms-bridge:2.0.0@sha256:ee28d440fac846fbf1cc79d774a83b2331db3ef1fa370b348aedd6fe9da8efba
+# registry.noctuai.com/nct/nct-genetec-bridge:2.0.0@sha256:5b88b74bb2c87a5bc0376bbe6344133fcd719d880148b055911d071409c66c36
+# registry.noctuai.com/nct/nct-modbus-bridge:2.0.0@sha256:d9e7c807b3af690956bde4f55d5ed35aa08ba3f893b34fb834c377eee7aff4a0
 # quay.io/oauth2-proxy/oauth2-proxy:v7.7.1@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3
 
-# 2. Air-Gap Archive Tarball Checksums (`offline-images/*.tar.zst` — `docker save | zstd -19` SHA-256)
-a83d59c17f402e68b914d305c7e2a8964b10f53d82c7e91460a3b85df291c4e7  postgres-16.6-alpine.tar.zst
-f9f2fe4003978f45c4147683d96a25d3cd9bb0254667fe6dcdd9da9fc664d86b  apache-kafka-4.0.0.tar.zst
-4e71b903c5a82d6f1094e8c37a52b61df938c04e271a65d8b40f93c26e17a85d  nct-mosquitto-1.0.0.tar.zst
-82c6e149a3f70b5d2819c4e67b03a952d48f1c70e93a56b214d8c7f059a2e361  nct-standalone-integrator-2.4.1.tar.zst
-b6ee6f956a057677e2ac1aa45c8667fb3ad595551d32db65670b03fb3014bcf4  nct-vision-engine-4.0.0.tar.zst
-63a9d207e4c18b5f9203a7d41e86c529b074f318d92e64a531c8b07f45d9a283  nct-renderer-3.2.5.tar.zst
-29f5c831d7a40e6b8312f9c45d07a618e943b207c61d85f402b9e73a18c6d492  nct-reporting-1.3.1.tar.zst
-1421f4dfed77324d1c0f1a3c4ff3eb5eec46c3a0b66f9fd3c821b7fb96f10cdb  nct-self-serve-api-4.0.0.tar.zst
-75d0b482e9a16c3f5048b7d29c13e604a852f193b70c46e829a5d17f63b8c045  nct-web-ui-2.0.0.tar.zst
-c084e629a5b71d3f6920c8e43a75b912f460d831e95a72c618f4b09d52e7a316  nct-gateway-2.0.0.tar.zst
-38b7f194c2d60a8e5173b9d04f28c615a907e342d81b57f630c9a48e71d2b590  nct-bvms-bridge-2.0.0.tar.zst
-e519a370b8c42f6d9035e7a18b46d209c731f584a92d60e741b8c39f20a5d678  nct-genetec-bridge-2.0.0.tar.zst
-50c2d847f1a93e6b0482c5d97e31a608b945f271c83e69a417d0b52f89c3e164  nct-modbus-bridge-2.0.0.tar.zst
-91f6a258d3e70c4b6291a8f53c04e719d826b403f75c91a820e6d47b35a9c182  oauth2-proxy-v7.7.1.tar.zst
+# 2. Core Air-Gap Archive Tarball Checksums (`offline-images/*.tar.zst` inside `noctuai-2.0.0-airgap.tar.zst`)
+# Note: The EULA-gated `noctuai-2.0.0-airgap.tar.zst` bundle (`e3e08b3e...` in `/SHA256SUMS.txt`) ships its own
+# `offline-images/images.sha256` covering all 4 offline archives (including optional local multimodal prompt worker
+# layer `713c8c1391216672e54b790edec68f32dd529068161dd7dc9872a947f877990a`).
+4d5766d62a9292519def3d954d13e8c499fd6db5dcbc5b9cac7795ffa015d0a6  01-noctuai-v2-core-apps.tar.zst
+06f6df91a1f9ae8cb27d7d0e912b39aac4c24af4f4c74fa9387b4f3dc06cd867  02-noctuai-v2-vision-engine-cuda.tar.zst
+f9f2fe4003978f45c4147683d96a25d3cd9bb0254667fe6dcdd9da9fc664d86b  03-noctuai-v2-infra-and-integrator.tar.zst

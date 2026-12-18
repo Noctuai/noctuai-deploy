@@ -65,9 +65,9 @@
     {
       "type": "container",
       "name": "nct-vision-engine",
-      "version": "4.0.0",
+      "version": "4.0.1",
       "description": "On-premise GPU video analytics pipeline and LicenseGuard runtime",
-      "purl": "pkg:oci/nct-vision-engine@4.0.0",
+      "purl": "pkg:oci/nct-vision-engine@4.0.1",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
@@ -89,17 +89,17 @@
     {
       "type": "container",
       "name": "nct-self-serve-api",
-      "version": "4.0.0",
+      "version": "4.0.2",
       "description": "Air-gapped OpenAPI 3.1 gateway, offline license hot-reload, RetentionGuard, and local MCP bridge",
-      "purl": "pkg:oci/nct-self-serve-api@4.0.0",
+      "purl": "pkg:oci/nct-self-serve-api@4.0.2",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
       "type": "container",
       "name": "nct-frontend",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "description": "Local Noctuai Web Operator Console static SPA",
-      "purl": "pkg:oci/nct-web-ui@2.0.0",
+      "purl": "pkg:oci/nct-web-ui@2.0.1",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {

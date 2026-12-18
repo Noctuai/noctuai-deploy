@@ -112,7 +112,7 @@ services:
       - nct_backend_logs:/var/log/noctuai
 
   nct-vision-engine:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.1}
     restart: always
     hostname: nct-vision-engine
     user: "10001:10001"
@@ -148,54 +148,12 @@ services:
       - ./models:/opt/noctuai/models:ro
       - ./self-serve:/run/noctuai/license:ro
       - ./vpa-data/output:/workspace/output
-      - nct_vision_tmp:/tmp
-      - nct_vision_logs:/var/log/noctuai
-
-  # Optional Multi-GPU Worker for 2× RTX A4500/L4 2U nodes (--profile multi-gpu)
-  nct-vision-engine-gpu1:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
-    profiles: ["multi-gpu"]
-    restart: always
-    hostname: nct-vision-engine-gpu1
-    user: "10001:10001"
-    read_only: true
-    security_opt: ["no-new-privileges:true"]
-    cap_drop: ["ALL"]
-    networks: ["nct-internal"]
-    shm_size: "256m"
-    logging: *default-logging
-    depends_on:
-      nct-backend:
-        condition: service_started
-    environment:
-      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
-      NVIDIA_GPU_ID: "1"
-      ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
-      ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
-      NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
-      NCT_CLUSTER_ROLE: "${NCT_CLUSTER_ROLE:-primary}"
-      NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
-      NCT_CLUSTER_BUS_ENDPOINT: "${NCT_CLUSTER_BUS_ENDPOINT:-grpc://nct-backend:50051}"
-      NCT_CROSS_GPU_CORROBORATION: "${NCT_CROSS_GPU_CORROBORATION:-true}"
-      CAMERA_SHARD_INDEX: "1"
-      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:-2}"
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              device_ids: ["1"]
-              capabilities: [gpu, video]
-    volumes:
-      - ./models:/opt/noctuai/models:ro
-      - ./self-serve:/run/noctuai/license:ro
-      - ./vpa-data/output:/workspace/output
       - nct_vision_gpu1_tmp:/tmp
       - nct_vision_gpu1_logs:/var/log/noctuai
 
   # Optional Multi-GPU Workers for 4× single-slot NVIDIA L4/T4 2U or 4× RTX A4500 4U nodes (--profile multi-gpu --profile gpu4)
   nct-vision-engine-gpu2:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.1}
     profiles: ["gpu4"]
     restart: always
     hostname: nct-vision-engine-gpu2
@@ -236,7 +194,7 @@ services:
       - nct_vision_gpu2_logs:/var/log/noctuai
 
   nct-vision-engine-gpu3:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.0}
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.1}
     profiles: ["gpu4"]
     restart: always
     hostname: nct-vision-engine-gpu3
@@ -287,7 +245,7 @@ services:
     networks: ["nct-internal"]
     logging: *default-logging
     environment:
-      STORAGE_MINUTES_TO_LEAVE: ${STORAGE_MINUTES_TO_LEAVE:-30}
+      STORAGE_MINUTES_TO_LEAVE=30
     volumes:
       - ./vpa-data/output:/workspace/output
       - nct_renderer_tmp:/tmp
@@ -312,7 +270,7 @@ services:
 
   nct-self-serve-api:
     # 100% local on-LAN service: offline license hot-reload, RetentionGuard, OpenAPI 3.1, MCP & PDF exports (0 internet calls)
-    image: ${NCT_SELF_SERVE_IMAGE:-registry.noctuai.com/nct/nct-self-serve-api:4.0.0}
+    image: ${NCT_SELF_SERVE_IMAGE:-registry.noctuai.com/nct/nct-self-serve-api:4.0.2}
     restart: always
     hostname: nct-self-serve-api
     user: "10001:10001"
@@ -329,7 +287,7 @@ services:
       - nct_api_tmp:/tmp
 
   nct-frontend:
-    image: ${NCT_FRONTEND_IMAGE:-registry.noctuai.com/nct/nct-web-ui:2.0.0}
+    image: ${NCT_FRONTEND_IMAGE:-registry.noctuai.com/nct/nct-web-ui:2.0.1}
     restart: always
     hostname: nct-frontend
     user: "10001:10001"
