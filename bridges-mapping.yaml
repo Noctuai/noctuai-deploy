@@ -2,7 +2,7 @@
 # Mounted read-only at `/etc/noctuai/bridges-mapping.yaml` by `docker-compose.bridges.yml`.
 # Deterministically maps camera UUIDs, analytics, and polygon sub-zones (including longitudinal
 # near-field vs. far-field tunnel ventilation/deluge chainage zones on a single camera) to:
-#   - Bosch BVMS Virtual Inputs (1..512) via OPC UA (:4840, requires MBV-XOPC / BIS OPC) or BVMS SDK (:5322)
+#   - Bosch BVMS Virtual Inputs (1..512: 501 sequential zone inputs 11..511, VI 512 reserved for Fault) via OPC UA (:4840, requires MBV-XOPC / BIS OPC) or BVMS SDK (:5322)
 #   - Genetec Security Center Custom Event GUIDs via WebSDK (:4590)
 #   - Modbus TCP Coils (00011..00522, up to 512 sub-zones) & Confidence Holding Registers (40011..40522)
 #   - SAFETY BOUNDARY: Dry-contact / Modbus outputs drive control-room visual pre-alarms, stack lights,
@@ -13,7 +13,7 @@ schema: noctuai.bridges.mapping.v2
 supervision:
   suppressOnMaintenanceMute: true
   leaderLeaseSeconds: 10
-  bvmsFaultVirtualInput: 512       # Reserved supervision VI (avoids collision with sequential 11..511 tunnel zones)
+  bvmsFaultVirtualInput: 512       # Reserved supervision VI (leaves 501 sequential BVMS zone VIs 11..511; zero overlap)
   modbus:
     watchdogCoil: 1                # 00001: 1000 ms pulse -> drops to 0 failsafe on 10 s LWT timeout
     maintenanceMuteCoil: 2         # 00002: 1 while any hot-work / tunnel-wash inhibit is active

@@ -136,7 +136,7 @@ elif [[ -n "$BIND_IP" ]]; then
   sed -i "s/^GATEWAY_BIND_IP=.*/GATEWAY_BIND_IP=${BIND_IP}/; s/^MQTT_BIND_IP=.*/MQTT_BIND_IP=${BIND_IP}/; s/^MODBUS_BIND_IP=.*/MODBUS_BIND_IP=${BIND_IP}/" ./.env
 fi
 
-# Align strict non-root per-service 0600 TLS/mTLS key ownership (zero cross-container key sharing)
+# Align strict non-root per-role 0600 TLS/mTLS key ownership (client.key shared by default among UID 10001 mTLS clients; override per bridge via *_MQTT_CLIENT_KEY)
 [[ -f ./certs/gateway.key ]] && chmod 0600 ./certs/gateway.key && chown 101:101 ./certs/gateway.key ./certs/gateway.crt
 [[ -f ./certs/mqtt.key ]] && chmod 0600 ./certs/mqtt.key && chown 1883:1883 ./certs/mqtt.key ./certs/mqtt.crt
 [[ -f ./certs/cluster.key ]] && chmod 0600 ./certs/cluster.key && chown 10001:10001 ./certs/cluster.key ./certs/cluster.crt

@@ -8,7 +8,7 @@ services:
   nct-gateway:
     ports: !override []
     environment:
-      OAUTH2_TRUSTED_PROXY_CIDR: "${OAUTH2_TRUSTED_PROXY_CIDR:-172.29.40.250/32}"
+      OAUTH2_TRUSTED_PROXY_CIDR: "${OAUTH2_PROXY_INTERNAL_IP:-172.29.40.250}/32"
 
   oauth2-proxy:
     image: ${NCT_OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.7.1@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3}
