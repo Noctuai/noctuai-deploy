@@ -1,0 +1,140 @@
+[
+  {
+    "id": "nct_tab_scada",
+    "type": "tab",
+    "label": "Noctuai SCADA / IEC-104 Bridge (Template)",
+    "info": "Reference Node-RED flow subscribing to Noctuai Dual-Tier MQTT v2 (mTLS :8883), filtering maintenanceMuted events, logging every transition for historian audit, and forwarding active alarms to downstream PLC / IEC 60870-5-104 / DATEX II gateways. Wire strictly to operator pre-alarms, never directly to autonomous deluge release valves."
+  },
+  {
+    "id": "nct_tls_cfg",
+    "type": "tls-config",
+    "name": "Noctuai mTLS CA (:8883)",
+    "cert": "/etc/noctuai/certs/client.crt",
+    "key": "/etc/noctuai/certs/client.key",
+    "ca": "/etc/noctuai/certs/ca.crt",
+    "certname": "",
+    "keyname": "",
+    "caname": "",
+    "servername": "nct-mosquitto",
+    "verifyservercert": true
+  },
+  {
+    "id": "nct_mqtt_broker",
+    "type": "mqtt-broker",
+    "name": "Noctuai Mosquitto TLS (:8883)",
+    "broker": "192.168.10.50",
+    "port": "8883",
+    "tls": "nct_tls_cfg",
+    "clientid": "nodered-scada-bridge",
+    "usetls": true,
+    "protocolVersion": "4",
+    "keepalive": "15",
+    "cleansession": true
+  },
+  {
+    "id": "nct_mqtt_events",
+    "type": "mqtt in",
+    "z": "nct_tab_scada",
+    "name": "Noctuai Events (Tier-1)",
+    "topic": "noctuai/v2/events/+/+",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "nct_mqtt_broker",
+    "x": 160,
+    "y": 140,
+    "wires": [["nct_historian_log", "nct_mute_gate"]]
+  },
+  {
+    "id": "nct_mqtt_health",
+    "type": "mqtt in",
+    "z": "nct_tab_scada",
+    "name": "Noctuai Health / LWT",
+    "topic": "noctuai/v2/health/#",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "nct_mqtt_broker",
+    "x": 160,
+    "y": 240,
+    "wires": [["nct_health_debug"]]
+  },
+  {
+    "id": "nct_mute_gate",
+    "type": "switch",
+    "z": "nct_tab_scada",
+    "name": "Suppress maintenanceMuted",
+    "property": "payload.maintenanceMuted",
+    "propertyType": "msg",
+    "rules": [
+      { "t": "true" },
+      { "t": "else" }
+    ],
+    "checkall": "false",
+    "outputs": 2,
+    "x": 420,
+    "y": 140,
+    "wires": [[], ["nct_state_switch"]]
+  },
+  {
+    "id": "nct_state_switch",
+    "type": "switch",
+    "z": "nct_tab_scada",
+    "name": "ACTIVE vs CLEARED",
+    "property": "payload.lifecycleState",
+    "propertyType": "msg",
+    "rules": [
+      { "t": "eq", "v": "ACTIVE", "vt": "str" },
+      { "t": "eq", "v": "CLEARED", "vt": "str" }
+    ],
+    "outputs": 2,
+    "x": 670,
+    "y": 140,
+    "wires": [["nct_format_scada"], ["nct_format_scada"]]
+  },
+  {
+    "id": "nct_format_scada",
+    "type": "function",
+    "z": "nct_tab_scada",
+    "name": "Map to SCADA / IEC-104 Payload",
+    "func": "const ev = msg.payload || {};\nmsg.payload = {\n  source: 'noctuai',\n  dedupKey: ev.dedupKey || ev.eventId,\n  cameraId: ev.cameraId,\n  externalStreamId: ev.externalStreamId,\n  analytic: ev.analytic,\n  state: ev.lifecycleState === 'ACTIVE' ? 1 : 0,\n  confidence: ev.confidence || 0,\n  snapshotUrl: ev.snapshotUrl || null,\n  timestampUtc: ev.timestampUtc || new Date().toISOString()\n};\nreturn msg;",
+    "outputs": 1,
+    "x": 940,
+    "y": 140,
+    "wires": [["nct_scada_out"]]
+  },
+  {
+    "id": "nct_historian_log",
+    "type": "debug",
+    "z": "nct_tab_scada",
+    "name": "Historian Audit (All Events incl. Muted)",
+    "active": true,
+    "tosidebar": true,
+    "complete": "payload",
+    "x": 450,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "nct_scada_out",
+    "type": "debug",
+    "z": "nct_tab_scada",
+    "name": "SCADA / IEC-104 / DATEX II Sink (Replace Node)",
+    "active": true,
+    "tosidebar": true,
+    "complete": "payload",
+    "x": 1240,
+    "y": 140,
+    "wires": []
+  },
+  {
+    "id": "nct_health_debug",
+    "type": "debug",
+    "z": "nct_tab_scada",
+    "name": "Stream Health / LENS_OCCLUDED / Watchdog",
+    "active": true,
+    "tosidebar": true,
+    "complete": "payload",
+    "x": 460,
+    "y": 240,
+    "wires": []
+  }
+]
