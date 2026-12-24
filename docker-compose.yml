@@ -12,7 +12,7 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: ${NCT_POSTGRES_IMAGE:-postgres:16.11-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef}
+    image: ${NCT_POSTGRES_IMAGE:-postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef}
     restart: always
     hostname: postgresql
     user: "999:999"

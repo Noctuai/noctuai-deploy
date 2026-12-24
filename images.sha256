@@ -5,7 +5,7 @@
 # compressed `.tar.zst` tarball checksums are cryptographically distinct artifacts).
 
 # 1. OCI Registry Manifest Digests (v2.0.0 Umbrella Release — 16 images pinned in `.env` `*_IMAGE=<repo>:<tag>@sha256:<digest>`)
-# postgres:16.11-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef
+# postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef
 # apache/kafka:4.0.0@sha256:3f7b939115cd4872e9cee9369d80bd69712fde55f9902f46d793f64848dedc75
 # registry.noctuai.com/nct/nct-mosquitto:1.0.0@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
 # registry.noctuai.com/nct/nct-standalone-integrator:2.4.1@sha256:618555eccbb1d09adcb71a727fb13ef7d024285ab3faca9fe1efde58e8527218

@@ -32,6 +32,7 @@ BRIDGE_PROFILES=""
 SHARED_CA_DIR=""
 STAGE3_MODE_CLI=""
 ALLOW_UNPINNED="false"
+ALLOW_UNSIGNED="false"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --license-file)
@@ -95,8 +96,12 @@ while [[ $# -gt 0 ]]; do
       ALLOW_UNPINNED="true"
       shift 1
       ;;
+    --allow-unsigned)
+      ALLOW_UNSIGNED="true"
+      shift 1
+      ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec], --allow-unpinned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec], --allow-unpinned, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
@@ -324,15 +329,21 @@ if [[ -n "$BRIDGE_PROFILES" ]]; then
   fi
 fi
 
-# Verify detached Ed25519 manifest signature (fail-closed if images.sha256 exists) & immutable @sha256: digests in .env
-if [[ -f ./images.sha256 ]]; then
+# Verify detached Ed25519 manifest signature (fail-closed unless --allow-unsigned) & immutable @sha256: digests in .env
+if [[ "$ALLOW_UNSIGNED" != "true" ]]; then
+  if [[ ! -f ./images.sha256 ]]; then
+    echo "ERROR: Missing ./images.sha256 manifest required for Ed25519 verification. Re-unpack the signed release archive or pass --allow-unsigned to override." >&2
+    exit 2
+  fi
   if [[ -f ./images.sha256.sig && -f ./noctuai-k2026-prod-01.pub.pem ]]; then
     openssl pkeyutl -verify -pubin -inkey ./noctuai-k2026-prod-01.pub.pem -rawin -in ./images.sha256 -sigfile ./images.sha256.sig >/dev/null
     echo "Verified Ed25519 signature: ./images.sha256.sig"
   else
-    echo "ERROR: ./images.sha256 present without matching ./images.sha256.sig and ./noctuai-k2026-prod-01.pub.pem." >&2
+    echo "ERROR: ./images.sha256 present without matching ./images.sha256.sig and ./noctuai-k2026-prod-01.pub.pem (pass --allow-unsigned to override)." >&2
     exit 2
   fi
+else
+  echo "WARNING: --allow-unsigned specified; skipping Ed25519 verification of ./images.sha256." >&2
 fi
 if [[ "$ALLOW_UNPINNED" != "true" && -f ./.env ]]; then
   UNPINNED_IMGS="$(grep -E '^[A-Z0-9_]+_IMAGE=' ./.env | grep -v '@sha256:[0-9a-f]\{64\}' || true)"
