@@ -35,7 +35,7 @@
       "type": "container",
       "name": "nct-gateway",
       "version": "2.0.0",
-      "description": "Noctuai TLS reverse proxy built on Nginx 1.27.5-alpine (dedicated UID 101 gateway.key)",
+      "description": "Noctuai TLS reverse proxy built on Nginx 1.27.3-alpine (dedicated UID 101 gateway.key)",
       "purl": "pkg:oci/nct-gateway@sha256:2b3276b0136877311dd05406397d99d92fae75a61fa9f4abfe1c58286ea00a5e?repository_url=registry.noctuai.com/nct/nct-gateway&tag=2.0.0",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12 (Nginx BSD-2-Clause runtime)" } }]
     },
