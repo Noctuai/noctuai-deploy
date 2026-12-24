@@ -4,9 +4,10 @@
 # dedicated UID 10001 mTLS gRPC cluster bus (`:50051` bound strictly to `GATEWAY_BIND_IP` on NIC 2,
 # using `certs/cluster.crt` + `0600 10001:10001 certs/cluster.key`), cross-node 60-120+ camera
 # adjacent-zone corroboration (`NCT_PEER_CLUSTER_BUS_URL`), and replicated `maintenanceMuted` inhibits.
-# Standalone HA validation works both with and without `-f docker-compose.bridges.yml`:
-#   Node A: NCT_NODE_ID=node-a NCT_CLUSTER_ROLE=primary NCT_PEER_CLUSTER_BUS_URL=grpcs://<NODE_B_NIC2_IP>:50051 docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
-#   Node B: NCT_NODE_ID=node-b NCT_CLUSTER_ROLE=secondary NCT_PEER_MQTT_URL=ssl://<NODE_A_NIC2_IP>:8883 NCT_PEER_CLUSTER_BUS_URL=grpcs://<NODE_A_NIC2_IP>:50051 docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
+# HA overlay usage (include `-f docker-compose.bridges.yml` whenever enabling `--profile bvms|genetec|modbus`):
+#   Core HA Node A: NCT_NODE_ID=node-a NCT_CLUSTER_ROLE=primary NCT_PEER_CLUSTER_BUS_URL=grpcs://<NODE_B_NIC2_IP>:50051 docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
+#   Core HA Node B: NCT_NODE_ID=node-b NCT_CLUSTER_ROLE=secondary NCT_PEER_MQTT_URL=ssl://<NODE_A_NIC2_IP>:8883 NCT_PEER_CLUSTER_BUS_URL=grpcs://<NODE_A_NIC2_IP>:50051 docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
+#   With bridges:   docker compose -f docker-compose.yml -f docker-compose.bridges.yml -f docker-compose.ha.yml --profile modbus up -d
 
 services:
   nct-backend:

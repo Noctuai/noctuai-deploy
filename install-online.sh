@@ -31,6 +31,7 @@ BIND_IP=""
 BRIDGE_PROFILES=""
 SHARED_CA_DIR=""
 STAGE3_MODE_CLI=""
+ALLOW_UNPINNED="false"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --license-file)
@@ -90,8 +91,12 @@ while [[ $# -gt 0 ]]; do
         shift 1
       fi
       ;;
+    --allow-unpinned)
+      ALLOW_UNPINNED="true"
+      shift 1
+      ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec])" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec], --allow-unpinned)" >&2
       exit 2
       ;;
   esac
@@ -300,6 +305,43 @@ else
   update_compose_profile ./.env "$STAGE3_PROFILE" "remove"
 fi
 chmod 0600 ./.env
+
+# Bridge TLS trust-certificate pre-flight check when optional VMS bridges are enabled
+if [[ -n "$BRIDGE_PROFILES" ]]; then
+  if [[ "$BRIDGE_PROFILES" == *bvms* || "$BRIDGE_PROFILES" == *all-bridges* ]]; then
+    BVMS_CERT_HOST="$(grep -m1 '^BVMS_TLS_TRUST_CERT_HOST=' ./.env 2>/dev/null | cut -d= -f2- || echo './certs/bvms-server.crt')"
+    if [[ ! -f "$BVMS_CERT_HOST" ]]; then
+      echo "ERROR: Missing Bosch BVMS server trust certificate: ${BVMS_CERT_HOST} (required for --bridges bvms)." >&2
+      exit 2
+    fi
+  fi
+  if [[ "$BRIDGE_PROFILES" == *genetec* || "$BRIDGE_PROFILES" == *all-bridges* ]]; then
+    GENETEC_CERT_HOST="$(grep -m1 '^GENETEC_TLS_CA_CERT_HOST=' ./.env 2>/dev/null | cut -d= -f2- || echo './certs/genetec-server.crt')"
+    if [[ ! -f "$GENETEC_CERT_HOST" ]]; then
+      echo "ERROR: Missing Genetec WebSDK server CA certificate: ${GENETEC_CERT_HOST} (required for --bridges genetec)." >&2
+      exit 2
+    fi
+  fi
+fi
+
+# Verify detached Ed25519 manifest signature (fail-closed if images.sha256 exists) & immutable @sha256: digests in .env
+if [[ -f ./images.sha256 ]]; then
+  if [[ -f ./images.sha256.sig && -f ./noctuai-k2026-prod-01.pub.pem ]]; then
+    openssl pkeyutl -verify -pubin -inkey ./noctuai-k2026-prod-01.pub.pem -rawin -in ./images.sha256 -sigfile ./images.sha256.sig >/dev/null
+    echo "Verified Ed25519 signature: ./images.sha256.sig"
+  else
+    echo "ERROR: ./images.sha256 present without matching ./images.sha256.sig and ./noctuai-k2026-prod-01.pub.pem." >&2
+    exit 2
+  fi
+fi
+if [[ "$ALLOW_UNPINNED" != "true" && -f ./.env ]]; then
+  UNPINNED_IMGS="$(grep -E '^[A-Z0-9_]+_IMAGE=' ./.env | grep -v '@sha256:[0-9a-f]\{64\}' || true)"
+  if [[ -n "$UNPINNED_IMGS" ]]; then
+    echo "ERROR: Unpinned container image(s) detected in .env (missing @sha256: digest). Pass --allow-unpinned to override:" >&2
+    printf '%s\n' "$UNPINNED_IMGS" >&2
+    exit 2
+  fi
+fi
 
 # registry.noctuai.com serves signed read-only OCI container layers over HTTPS :443 without login
 # (encrypted neural weights inside ./models unlock exclusively via local Ed25519 ./self-serve/license.key).

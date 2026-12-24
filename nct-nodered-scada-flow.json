@@ -117,7 +117,7 @@
     "id": "nct_scada_out",
     "type": "debug",
     "z": "nct_tab_scada",
-    "name": "SCADA / IEC-104 / DATEX II Sink (Replace Node)",
+    "name": "JSON mapping stub — attach site IEC-104/DATEX II driver",
     "active": true,
     "tosidebar": true,
     "complete": "payload",

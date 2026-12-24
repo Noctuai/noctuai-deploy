@@ -2,9 +2,10 @@
 # Mounted read-only at `/etc/noctuai/bridges-mapping.yaml` by `docker-compose.bridges.yml`.
 # Deterministically maps camera UUIDs, analytics, and polygon sub-zones (including longitudinal
 # near-field vs. far-field tunnel ventilation/deluge chainage zones on a single camera) to:
-#   - Bosch BVMS Virtual Inputs (1..512: 501 sequential zone inputs 11..511, VI 512 reserved for Fault) via OPC UA (:4840, requires MBV-XOPC / BIS OPC) or BVMS SDK (:5322)
+#   - Bosch BVMS Virtual Inputs (11..511: 501 sequential zone inputs, VI 512 reserved for Fault) via OPC UA (:4840, requires MBV-XOPC / BIS OPC) or BVMS SDK (:5322)
 #   - Genetec Security Center Custom Event GUIDs via WebSDK (:4590)
-#   - Modbus TCP Coils (00011..00522, up to 512 sub-zones) & Confidence Holding Registers (40011..40522)
+#   - Modbus TCP Coils (00011..00522, up to 512 sub-zones), Confidence Holding Registers (40011..40522),
+#     and Flare Core 8 Telemetry Block (default non-overlapping 40601..40611 via flareRegisterBase)
 #   - SAFETY BOUNDARY: Dry-contact / Modbus outputs drive control-room visual pre-alarms, stack lights,
 #     and operator verification queues — NEVER wire directly to autonomous sprinkler / deluge release valves.
 
@@ -20,6 +21,7 @@ supervision:
     degradedFaultCoil: 3           # 00003: 1 while any camera reports STREAM_LOST or LENS_OCCLUDED
     zoneCoilStart: 11              # 00011..00522: supports up to 512 split near/far tunnel chainage sub-zones
     maxZoneCoils: 512
+    flareRegisterBase: 40601       # 40601..40611: 11 Flare Core 8 Holding Registers (non-overlapping above 40011..40522 zone block)
 
 mappings:
   # 1. Industrial High-Bay / Extruder Hall Fire & Smoke

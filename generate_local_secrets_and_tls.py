@@ -160,6 +160,12 @@ def generate_local_tls(
         )
         os.chmod(ca_key, 0o600)
         os.chmod(ca_crt, 0o644)
+        print(
+            f"[SECURITY NOTICE] Generated local Root CA key at {ca_key}. "
+            "After enrolling any HA peer node (--ca-dir) and verifying TLS leaf certs, "
+            "move ca.key to offline encrypted storage (or supply corporate PKI via --ca-dir) "
+            "before trusting ca.crt in operator Windows Root stores."
+        )
 
     hostname = socket.gethostname() or "noctuai-appliance"
     san_entries = [
