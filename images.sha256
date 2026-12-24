@@ -19,7 +19,7 @@
 # registry.noctuai.com/nct/nct-bvms-bridge:2.0.0@sha256:ee28d440fac846fbf1cc79d774a83b2331db3ef1fa370b348aedd6fe9da8efba
 # registry.noctuai.com/nct/nct-genetec-bridge:2.0.0@sha256:5b88b74bb2c87a5bc0376bbe6344133fcd719d880148b055911d071409c66c36
 # registry.noctuai.com/nct/nct-modbus-bridge:2.0.0@sha256:d9e7c807b3af690956bde4f55d5ed35aa08ba3f893b34fb834c377eee7aff4a0
-# registry.noctuai.com/nct/nct-prompt-worker:2.0.0@sha256:9c4a12e8f7b043d5120984ca3fe8d21077c5128a94b63e1f2c9043a81e7b6401
+# registry.noctuai.com/nct/nct-prompt-worker:2.0.0@sha256:782dc1f60ea8a355af099bb13909323cbf5fcf5be5d54189bc33d409d75707b7
 # quay.io/oauth2-proxy/oauth2-proxy:v7.7.1@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3
 
 # 2. Air-Gap Archive Tarball Checksums (`offline-images/*.tar.zst` inside `noctuai-2.0.0-airgap.tar.zst`)

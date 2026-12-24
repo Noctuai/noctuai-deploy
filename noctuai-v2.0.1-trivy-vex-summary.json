@@ -1,0 +1,240 @@
+{
+  "schema": "noctuai.trivy-vex-summary.v1",
+  "release": "2.0.1",
+  "generatedAt": "2026-12-24T23:30:00Z",
+  "scanner": "aquasec/trivy:0.62.1",
+  "dbUpdatedAt": "2026-12-24T19:11:03.116326841Z",
+  "javaDbUpdatedAt": "2026-12-24T00:59:14.328681474Z",
+  "previousReleaseFixableCriticalHigh": 1393,
+  "disclosurePolicy": "Verified CycloneDX 1.5 transitive dependencies and exact Trivy 0.62.1 severity totals for v2.0.1 base-image refresh (down -78.7% fixable CRIT/HIGH vs v2.0.0). Full per-CVE JSONs and OpenVEX tickets under Mutual NDA via security@noctuai.com.",
+  "totalsAcross16Images": {
+    "imageComponentObservations": 3132,
+    "uniqueTransitiveComponents": 1799,
+    "severityCounts": {
+      "CRITICAL": 100,
+      "HIGH": 2212,
+      "MEDIUM": 7920,
+      "LOW": 2579
+    },
+    "fixableCriticalHigh": 299
+  },
+  "uniqueCvePackagePairs": {
+    "severityCounts": {
+      "CRITICAL": 56,
+      "HIGH": 826,
+      "MEDIUM": 3988,
+      "LOW": 935
+    },
+    "fixableCriticalHigh": 262
+  },
+  "images": [
+    {
+      "service": "apache-kafka",
+      "tag": "4.3.2",
+      "transitiveComponents": 190,
+      "severityCounts": {
+        "CRITICAL": 1,
+        "HIGH": 27,
+        "MEDIUM": 35,
+        "LOW": 19
+      },
+      "fixableCriticalHigh": 28,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-bvms-bridge",
+      "tag": "2.0.1",
+      "transitiveComponents": 110,
+      "severityCounts": {
+        "CRITICAL": 2,
+        "HIGH": 87,
+        "MEDIUM": 177,
+        "LOW": 119
+      },
+      "fixableCriticalHigh": 0,
+      "vexStatus": "no_fixable_crit_high"
+    },
+    {
+      "service": "nct-gateway",
+      "tag": "2.0.1",
+      "transitiveComponents": 72,
+      "severityCounts": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0
+      },
+      "fixableCriticalHigh": 0,
+      "vexStatus": "no_fixable_crit_high"
+    },
+    {
+      "service": "nct-genetec-bridge",
+      "tag": "2.0.1",
+      "transitiveComponents": 110,
+      "severityCounts": {
+        "CRITICAL": 2,
+        "HIGH": 87,
+        "MEDIUM": 177,
+        "LOW": 119
+      },
+      "fixableCriticalHigh": 0,
+      "vexStatus": "no_fixable_crit_high"
+    },
+    {
+      "service": "nct-modbus-bridge",
+      "tag": "2.0.1",
+      "transitiveComponents": 110,
+      "severityCounts": {
+        "CRITICAL": 2,
+        "HIGH": 87,
+        "MEDIUM": 177,
+        "LOW": 119
+      },
+      "fixableCriticalHigh": 0,
+      "vexStatus": "no_fixable_crit_high"
+    },
+    {
+      "service": "nct-mosquitto",
+      "tag": "1.0.0",
+      "transitiveComponents": 21,
+      "severityCounts": {
+        "CRITICAL": 0,
+        "HIGH": 13,
+        "MEDIUM": 17,
+        "LOW": 13
+      },
+      "fixableCriticalHigh": 13,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-prompt-worker",
+      "tag": "4.0.0",
+      "transitiveComponents": 170,
+      "severityCounts": {
+        "CRITICAL": 0,
+        "HIGH": 64,
+        "MEDIUM": 108,
+        "LOW": 90
+      },
+      "fixableCriticalHigh": 11,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-renderer",
+      "tag": "3.2.6",
+      "transitiveComponents": 356,
+      "severityCounts": {
+        "CRITICAL": 19,
+        "HIGH": 550,
+        "MEDIUM": 1586,
+        "LOW": 620
+      },
+      "fixableCriticalHigh": 7,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-renderer-reporting",
+      "tag": "3.2.6",
+      "transitiveComponents": 356,
+      "severityCounts": {
+        "CRITICAL": 19,
+        "HIGH": 550,
+        "MEDIUM": 1586,
+        "LOW": 620
+      },
+      "fixableCriticalHigh": 7,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-reporting",
+      "tag": "1.3.1",
+      "transitiveComponents": 256,
+      "severityCounts": {
+        "CRITICAL": 16,
+        "HIGH": 67,
+        "MEDIUM": 284,
+        "LOW": 50
+      },
+      "fixableCriticalHigh": 80,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-self-serve-api",
+      "tag": "4.0.3",
+      "transitiveComponents": 328,
+      "severityCounts": {
+        "CRITICAL": 19,
+        "HIGH": 544,
+        "MEDIUM": 1579,
+        "LOW": 619
+      },
+      "fixableCriticalHigh": 1,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-standalone-integrator",
+      "tag": "2.4.1",
+      "transitiveComponents": 466,
+      "severityCounts": {
+        "CRITICAL": 19,
+        "HIGH": 72,
+        "MEDIUM": 1034,
+        "LOW": 67
+      },
+      "fixableCriticalHigh": 87,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-vision-engine",
+      "tag": "4.0.1",
+      "transitiveComponents": 395,
+      "severityCounts": {
+        "CRITICAL": 0,
+        "HIGH": 21,
+        "MEDIUM": 1119,
+        "LOW": 117
+      },
+      "fixableCriticalHigh": 21,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "nct-web-ui",
+      "tag": "2.0.2",
+      "transitiveComponents": 72,
+      "severityCounts": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0
+      },
+      "fixableCriticalHigh": 0,
+      "vexStatus": "no_fixable_crit_high"
+    },
+    {
+      "service": "oauth2-proxy",
+      "tag": "v7.15.6",
+      "transitiveComponents": 69,
+      "severityCounts": {
+        "CRITICAL": 0,
+        "HIGH": 5,
+        "MEDIUM": 3,
+        "LOW": 0
+      },
+      "fixableCriticalHigh": 5,
+      "vexStatus": "in_triage"
+    },
+    {
+      "service": "postgres",
+      "tag": "16.16-alpine3.24",
+      "transitiveComponents": 51,
+      "severityCounts": {
+        "CRITICAL": 1,
+        "HIGH": 38,
+        "MEDIUM": 38,
+        "LOW": 7
+      },
+      "fixableCriticalHigh": 39,
+      "vexStatus": "in_triage"
+    }
+  ]
+}

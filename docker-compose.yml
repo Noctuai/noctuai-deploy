@@ -182,7 +182,7 @@ services:
 
   # Optional Local Multimodal Prompt Worker (100% LAN, 0 external LLM API calls; enable with --profile prompt-ai)
   nct-prompt-worker:
-    image: ${NCT_PROMPT_WORKER_IMAGE:-registry.noctuai.com/nct/nct-prompt-worker:2.0.0@sha256:9c4a12e8f7b043d5120984ca3fe8d21077c5128a94b63e1f2c9043a81e7b6401}
+    image: ${NCT_PROMPT_WORKER_IMAGE:-registry.noctuai.com/nct/nct-prompt-worker:2.0.0@sha256:782dc1f60ea8a355af099bb13909323cbf5fcf5be5d54189bc33d409d75707b7}
     profiles: ["prompt-ai"]
     restart: always
     hostname: nct-prompt-worker
