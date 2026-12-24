@@ -24,6 +24,16 @@ else
   ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 fi
 
+validate_ipv4() {
+  local ip="$1" oct
+  [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+  IFS='.' read -r -a _octs <<< "$ip"
+  for oct in "${_octs[@]}"; do
+    (( 10#$oct >= 0 && 10#$oct <= 255 )) || return 1
+  done
+  return 0
+}
+
 LICENSE_SRC=""
 HOST_SAN="${NCT_HOST_SAN:-}"
 BIND_IP=""
@@ -50,6 +60,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --bind-ip)
       [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--bind-ip requires an IPv4 address argument" >&2; exit 2; }
+      validate_ipv4 "$2" || { echo "Invalid IPv4 address for --bind-ip: $2" >&2; exit 2; }
       BIND_IP="$2"
       shift 2
       ;;
@@ -110,16 +121,29 @@ if [[ -n "$BRIDGE_PROFILES" ]]; then
 fi
 
 cd "$SCRIPT_DIR"
+# Verify optional detached Ed25519 signature for images.sha256 when shipped alongside the release pubkey
+if [[ -f ./images.sha256.sig && -f "${ROOT_DIR}/noctuai-k2026-prod-01.pub.pem" ]]; then
+  command -v openssl >/dev/null 2>&1 || { echo "Missing required tool for Ed25519 check: openssl" >&2; exit 1; }
+  openssl pkeyutl -verify -pubin -inkey "${ROOT_DIR}/noctuai-k2026-prod-01.pub.pem" \
+    -rawin -in ./images.sha256 -sigfile ./images.sha256.sig
+fi
 sha256sum -c ./images.sha256
 
-for archive in ./*.tar.zst ./*.tar.gz; do
-  [[ -e "$archive" ]] || continue
-  if [[ "$archive" == *.tar.zst ]]; then
-    zstd -dc "$archive" | docker load
-  else
-    docker load -i "$archive"
+# Load strictly the archive filenames verified inside images.sha256 (no blind globbing)
+while read -r _hash _archive; do
+  [[ -z "${_hash:-}" || "${_hash}" == \#* ]] && continue
+  _archive="${_archive#\*}"
+  [[ -z "${_archive:-}" ]] && continue
+  if [[ "$_archive" == /* || "$_archive" == *..* ]]; then
+    echo "Refusing unsafe archive path in images.sha256: $_archive" >&2
+    exit 2
   fi
-done
+  case "$_archive" in
+    *.tar.zst) zstd -dc "./${_archive}" | docker load ;;
+    *.tar.gz)  docker load -i "./${_archive}" ;;
+    *) echo "Skipping non-archive entry in images.sha256: $_archive" ;;
+  esac
+done < ./images.sha256
 
 cd "$ROOT_DIR"
 mkdir -p ./self-serve ./certs ./.ca-private ./models ./vpa-data/output/reports ./mosquitto/config ./nct-pgdata ./kafka_data

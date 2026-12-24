@@ -22,8 +22,9 @@ services:
     logging: *default-logging
     environment:
       MQTT_URL: "ssl://nct-mosquitto:8883"
-      MQTT_USER: "${APP_USER:-integrator}"
-      MQTT_PASSWORD: "${APP_PASSWORD:?Set APP_PASSWORD in .env}"
+      # Dedicated least-privilege MQTT ACL account & mTLS cert recommended (falls back to shared integrator creds if unset)
+      MQTT_USER: "${BVMS_MQTT_USER:-${APP_USER:-integrator}}"
+      MQTT_PASSWORD: "${BVMS_MQTT_PASSWORD:-${APP_PASSWORD:?Set APP_PASSWORD or BVMS_MQTT_PASSWORD in .env}}"
       MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
       MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
       MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
@@ -40,8 +41,10 @@ services:
       LEADER_LEASE_SECONDS: "10"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
-      - ./certs/client.key:/etc/noctuai/certs/client.key:ro
+      - ${BVMS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${BVMS_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      # Required when --profile bvms is active: Bosch BVMS OPC UA / RCP+ server trust certificate
+      - ${BVMS_TLS_TRUST_CERT_HOST:-./certs/bvms-server.crt}:/etc/noctuai/certs/bvms-server.crt:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_bvms_tmp:/tmp
 
@@ -57,8 +60,9 @@ services:
     logging: *default-logging
     environment:
       MQTT_URL: "ssl://nct-mosquitto:8883"
-      MQTT_USER: "${APP_USER:-integrator}"
-      MQTT_PASSWORD: "${APP_PASSWORD:?Set APP_PASSWORD in .env}"
+      # Dedicated least-privilege MQTT ACL account & mTLS cert recommended (falls back to shared integrator creds if unset)
+      MQTT_USER: "${GENETEC_MQTT_USER:-${APP_USER:-integrator}}"
+      MQTT_PASSWORD: "${GENETEC_MQTT_PASSWORD:-${APP_PASSWORD:?Set APP_PASSWORD or GENETEC_MQTT_PASSWORD in .env}}"
       MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
       MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
       MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
@@ -73,8 +77,10 @@ services:
       LEADER_LEASE_SECONDS: "10"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
-      - ./certs/client.key:/etc/noctuai/certs/client.key:ro
+      - ${GENETEC_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${GENETEC_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      # Required when --profile genetec is active: Genetec WebSDK server CA/trust certificate
+      - ${GENETEC_TLS_CA_CERT_HOST:-./certs/genetec-server.crt}:/etc/noctuai/certs/genetec-server.crt:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_genetec_tmp:/tmp
 
@@ -90,8 +96,9 @@ services:
     logging: *default-logging
     environment:
       MQTT_URL: "ssl://nct-mosquitto:8883"
-      MQTT_USER: "${APP_USER:-integrator}"
-      MQTT_PASSWORD: "${APP_PASSWORD:?Set APP_PASSWORD in .env}"
+      # Dedicated least-privilege MQTT ACL account & mTLS cert recommended (falls back to shared integrator creds if unset)
+      MQTT_USER: "${MODBUS_MQTT_USER:-${APP_USER:-integrator}}"
+      MQTT_PASSWORD: "${MODBUS_MQTT_PASSWORD:-${APP_PASSWORD:?Set APP_PASSWORD or MODBUS_MQTT_PASSWORD in .env}}"
       MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
       MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
       MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
@@ -110,8 +117,8 @@ services:
       - "${MODBUS_BIND_IP:-127.0.0.1}:${MODBUS_HOST_PORT:-1502}:${MODBUS_SERVER_PORT:-1502}" # Set MODBUS_HOST_PORT=502 for legacy PLCs locked to :502
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
-      - ./certs/client.key:/etc/noctuai/certs/client.key:ro
+      - ${MODBUS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${MODBUS_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_modbus_tmp:/tmp
 

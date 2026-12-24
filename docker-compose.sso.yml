@@ -36,7 +36,7 @@ services:
       OAUTH2_PROXY_TLS_CERT_FILE: "/etc/noctuai/certs/sso.crt"
       OAUTH2_PROXY_TLS_KEY_FILE: "/etc/noctuai/certs/sso.key"
       OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
-      OAUTH2_PROXY_EMAIL_DOMAINS: "${OIDC_ALLOWED_DOMAINS:-*}"
+      OAUTH2_PROXY_EMAIL_DOMAINS: "${OIDC_ALLOWED_DOMAINS:?Set OIDC_ALLOWED_DOMAINS in .env (e.g. corp.example.com)}"
       OAUTH2_PROXY_COOKIE_SECURE: "true"
       OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
       OAUTH2_PROXY_COOKIE_SAMESITE: "lax"

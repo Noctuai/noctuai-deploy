@@ -15,6 +15,16 @@ for req in docker python3 openssl; do
   command -v "$req" >/dev/null 2>&1 || { echo "Missing required host tool: $req" >&2; exit 1; }
 done
 
+validate_ipv4() {
+  local ip="$1" oct
+  [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+  IFS='.' read -r -a _octs <<< "$ip"
+  for oct in "${_octs[@]}"; do
+    (( 10#$oct >= 0 && 10#$oct <= 255 )) || return 1
+  done
+  return 0
+}
+
 LICENSE_SRC=""
 HOST_SAN="${NCT_HOST_SAN:-}"
 BIND_IP=""
@@ -40,6 +50,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --bind-ip)
       [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--bind-ip requires an IPv4 address argument" >&2; exit 2; }
+      validate_ipv4 "$2" || { echo "Invalid IPv4 address for --bind-ip: $2" >&2; exit 2; }
       BIND_IP="$2"
       shift 2
       ;;
