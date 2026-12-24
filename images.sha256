@@ -23,7 +23,7 @@
 # quay.io/oauth2-proxy/oauth2-proxy:v7.7.1@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3
 
 # 2. Air-Gap Archive Tarball Checksums (`offline-images/*.tar.zst` inside `noctuai-2.0.0-airgap.tar.zst`)
-# Note: The EULA-gated `noctuai-2.0.0-airgap.tar.zst` bundle (`e3e08b3e...` in `/SHA256SUMS.txt`) ships all 4 zstd
+# Note: The EULA-gated `noctuai-2.0.0-airgap.tar.zst` bundle (`0d96b457...` in `/SHA256SUMS.txt`) ships all 4 zstd
 # archives verified by `sha256sum -c ./images.sha256` before `docker load` (`04-noctuai-v2-local-prompt-worker.tar.zst`
 # corresponds to `nct-prompt-worker:2.0.0` launched only when `--profile prompt-ai` / `NCT_VLM_GATE_ENABLED=true` is set):
 4d5766d62a9292519def3d954d13e8c499fd6db5dcbc5b9cac7795ffa015d0a6  01-noctuai-v2-core-apps.tar.zst
