@@ -406,6 +406,7 @@ services:
     networks: ["nct-internal"]
     logging: *default-logging
     environment:
+      NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
       NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
       NCT_MCP_ENABLED: "${NCT_MCP_ENABLED:-false}"
       NCT_MCP_ALLOW_SNAPSHOTS: "${NCT_MCP_ALLOW_SNAPSHOTS:-false}"

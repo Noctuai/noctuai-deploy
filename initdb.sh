@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Noctuai PostgreSQL 16.6 Least-Privilege Database Bootstrap (`/docker-entrypoint-initdb.d/initdb.sh`)
+# Noctuai PostgreSQL 16.11-alpine Least-Privilege Database Bootstrap (`/docker-entrypoint-initdb.d/initdb.sh`)
 set -euo pipefail
 
 APP_USER="${APP_USER:-integrator}"
