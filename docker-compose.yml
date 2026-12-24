@@ -18,7 +18,7 @@ services:
     user: "999:999"
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-data"]
     logging: *default-logging
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -63,7 +63,7 @@ services:
     user: "1000:1000"
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-data"]
     logging: *default-logging
     volumes:
       - ./kafka_data:/tmp/kraft-combined-logs
@@ -81,7 +81,7 @@ services:
     user: "10001:10001"
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-internal", "nct-data"]
     logging: *default-logging
     depends_on:
       postgres:
@@ -138,7 +138,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-internal", "nct-data"]
     shm_size: "256m"
     logging: *default-logging
     depends_on:
@@ -188,7 +188,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-data"]
     shm_size: "256m"
     logging: *default-logging
     environment:
@@ -218,7 +218,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-internal", "nct-data"]
     shm_size: "256m"
     logging: *default-logging
     depends_on:
@@ -268,7 +268,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-internal", "nct-data"]
     shm_size: "256m"
     logging: *default-logging
     depends_on:
@@ -317,7 +317,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-internal", "nct-data"]
     shm_size: "256m"
     logging: *default-logging
     depends_on:
@@ -365,7 +365,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-data"]
     logging: *default-logging
     environment:
       STORAGE_MINUTES_TO_LEAVE: ${STORAGE_MINUTES_TO_LEAVE:-30}
@@ -381,7 +381,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-data"]
     logging: *default-logging
     depends_on:
       postgres:
@@ -407,7 +407,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-internal", "nct-data"]
     logging: *default-logging
     environment:
       NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
@@ -430,7 +430,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-data"]
     logging: *default-logging
     environment:
       NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
@@ -445,7 +445,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
+    networks: ["nct-internal", "nct-data"]
     logging: *default-logging
     environment:
       OAUTH2_TRUSTED_PROXY_CIDR: "${OAUTH2_TRUSTED_PROXY_CIDR:-127.0.0.1/32}"
@@ -486,3 +486,6 @@ networks:
     ipam:
       config:
         - subnet: "${NCT_INTERNAL_SUBNET:-172.29.40.0/24}"
+  nct-data:
+    driver: bridge
+    internal: true

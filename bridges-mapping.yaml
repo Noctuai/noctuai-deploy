@@ -13,7 +13,7 @@ schema: noctuai.bridges.mapping.v2
 supervision:
   suppressOnMaintenanceMute: true
   leaderLeaseSeconds: 10
-  bvmsFaultVirtualInput: 99        # Latches on OFFLINE LWT, STREAM_LOST, FRAME_FROZEN, or LENS_OCCLUDED
+  bvmsFaultVirtualInput: 512       # Reserved supervision VI (avoids collision with sequential 11..511 tunnel zones)
   modbus:
     watchdogCoil: 1                # 00001: 1000 ms pulse -> drops to 0 failsafe on 10 s LWT timeout
     maintenanceMuteCoil: 2         # 00002: 1 while any hot-work / tunnel-wash inhibit is active

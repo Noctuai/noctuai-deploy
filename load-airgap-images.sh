@@ -40,6 +40,7 @@ BIND_IP=""
 BRIDGE_PROFILES=""
 SHARED_CA_DIR=""
 STAGE3_MODE_CLI=""
+ALLOW_UNSIGNED="false"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --license-file)
@@ -101,8 +102,12 @@ while [[ $# -gt 0 ]]; do
         shift 1
       fi
       ;;
+    --allow-unsigned)
+      ALLOW_UNSIGNED="true"
+      shift 1
+      ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec])" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec], --allow-unsigned)" >&2
       exit 2
       ;;
   esac
@@ -121,11 +126,19 @@ if [[ -n "$BRIDGE_PROFILES" ]]; then
 fi
 
 cd "$SCRIPT_DIR"
-# Verify optional detached Ed25519 signature for images.sha256 when shipped alongside the release pubkey
-if [[ -f ./images.sha256.sig && -f "${ROOT_DIR}/noctuai-k2026-prod-01.pub.pem" ]]; then
+# Fail-closed Ed25519 signature verification for images.sha256 (override explicitly via --allow-unsigned)
+SIG_FILE="./images.sha256.sig"
+PUBKEY_FILE="${ROOT_DIR}/noctuai-k2026-prod-01.pub.pem"
+if [[ -f "$SIG_FILE" && -f "$PUBKEY_FILE" ]]; then
   command -v openssl >/dev/null 2>&1 || { echo "Missing required tool for Ed25519 check: openssl" >&2; exit 1; }
-  openssl pkeyutl -verify -pubin -inkey "${ROOT_DIR}/noctuai-k2026-prod-01.pub.pem" \
-    -rawin -in ./images.sha256 -sigfile ./images.sha256.sig
+  openssl pkeyutl -verify -pubin -inkey "$PUBKEY_FILE" -rawin -in ./images.sha256 -sigfile "$SIG_FILE"
+elif [[ "$ALLOW_UNSIGNED" == "true" ]]; then
+  echo "WARNING: --allow-unsigned specified; skipping detached Ed25519 check for images.sha256." >&2
+else
+  echo "ERROR: Detached Ed25519 signature ($SIG_FILE) or release pubkey ($PUBKEY_FILE) missing." >&2
+  echo "Refusing to load unverified air-gap container archives. Download the signed release files from" >&2
+  echo "https://github.com/Noctuai/noctuai-deploy or pass --allow-unsigned explicitly (legacy unsigned bundles only)." >&2
+  exit 2
 fi
 sha256sum -c ./images.sha256
 

@@ -1,6 +1,6 @@
 # Noctuai Dual-Hot Active-Active HA & Multi-Node Cluster Bus Overlay (`docker-compose.ha.yml`)
 # Pairs two isolated host nodes (`node-a` primary + `node-b` secondary, separate local
-# PostgreSQL & Kafka instances) with 10 s MQTT Leader Lease failover (< 2 s handoff),
+# PostgreSQL & Kafka instances) with 10 s MQTT Leader Lease failover (<= 10 s ungraceful LWT / < 2 s graceful handoff),
 # dedicated UID 10001 mTLS gRPC cluster bus (`:50051` bound strictly to `GATEWAY_BIND_IP` on NIC 2,
 # using `certs/cluster.crt` + `0600 10001:10001 certs/cluster.key`), cross-node 60-120+ camera
 # adjacent-zone corroboration (`NCT_PEER_CLUSTER_BUS_URL`), and replicated `maintenanceMuted` inhibits.
@@ -67,32 +67,100 @@ services:
   nct-bvms-bridge:
     image: ${NCT_BVMS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-bvms-bridge:2.0.0@sha256:ee28d440fac846fbf1cc79d774a83b2331db3ef1fa370b348aedd6fe9da8efba}
     profiles: ["bvms", "all-bridges"]
+    restart: always
+    user: "10001:10001"
+    read_only: true
+    security_opt: !override ["no-new-privileges:true"]
+    cap_drop: !override ["ALL"]
+    networks: !override ["nct-internal"]
     environment:
+      MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_USER: "${BVMS_MQTT_USER:-${APP_USER:-integrator}}"
+      MQTT_PASSWORD: "${BVMS_MQTT_PASSWORD:-${APP_PASSWORD:?Set APP_PASSWORD or BVMS_MQTT_PASSWORD in .env}}"
+      MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
+      MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
+      BVMS_TLS_TRUST_CERT: "${BVMS_TLS_TRUST_CERT:-/etc/noctuai/certs/bvms-server.crt}"
+      BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
+      BVMS_FAULT_VIRTUAL_INPUT: "${BVMS_FAULT_VIRTUAL_INPUT:-512}"
       NCT_HA_LEASE_ENABLED: "true"
       NCT_HA_SYNC_MAINTENANCE_MUTES: "true"
       NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
       NCT_PEER_MQTT_URL: "${NCT_PEER_MQTT_URL:-ssl://node-b.ot.local:8883}"
       NCT_LEADER_LEASE_TTL_S: "${NCT_LEADER_LEASE_TTL_S:-10}"
       NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
+    volumes:
+      - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ${BVMS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${BVMS_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ${BVMS_TLS_TRUST_CERT_HOST:-./certs/bvms-server.crt}:/etc/noctuai/certs/bvms-server.crt:ro
+      - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
+      - nct_bvms_tmp:/tmp
 
   nct-genetec-bridge:
     image: ${NCT_GENETEC_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-genetec-bridge:2.0.0@sha256:5b88b74bb2c87a5bc0376bbe6344133fcd719d880148b055911d071409c66c36}
     profiles: ["genetec", "all-bridges"]
+    restart: always
+    user: "10001:10001"
+    read_only: true
+    security_opt: !override ["no-new-privileges:true"]
+    cap_drop: !override ["ALL"]
+    networks: !override ["nct-internal"]
     environment:
+      MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_USER: "${GENETEC_MQTT_USER:-${APP_USER:-integrator}}"
+      MQTT_PASSWORD: "${GENETEC_MQTT_PASSWORD:-${APP_PASSWORD:?Set APP_PASSWORD or GENETEC_MQTT_PASSWORD in .env}}"
+      MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
+      MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
+      GENETEC_TLS_CA_CERT: "${GENETEC_TLS_CA_CERT:-/etc/noctuai/certs/genetec-server.crt}"
+      BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
       NCT_HA_LEASE_ENABLED: "true"
       NCT_HA_SYNC_MAINTENANCE_MUTES: "true"
       NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
       NCT_PEER_MQTT_URL: "${NCT_PEER_MQTT_URL:-ssl://node-b.ot.local:8883}"
       NCT_LEADER_LEASE_TTL_S: "${NCT_LEADER_LEASE_TTL_S:-10}"
       NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
+    volumes:
+      - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ${GENETEC_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${GENETEC_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ${GENETEC_TLS_CA_CERT_HOST:-./certs/genetec-server.crt}:/etc/noctuai/certs/genetec-server.crt:ro
+      - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
+      - nct_genetec_tmp:/tmp
 
   nct-modbus-bridge:
     image: ${NCT_MODBUS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-modbus-bridge:2.0.0@sha256:d9e7c807b3af690956bde4f55d5ed35aa08ba3f893b34fb834c377eee7aff4a0}
     profiles: ["modbus", "all-bridges"]
+    restart: always
+    user: "10001:10001"
+    read_only: true
+    security_opt: !override ["no-new-privileges:true"]
+    cap_drop: !override ["ALL"]
+    networks: !override ["nct-internal"]
     environment:
+      MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_USER: "${MODBUS_MQTT_USER:-${APP_USER:-integrator}}"
+      MQTT_PASSWORD: "${MODBUS_MQTT_PASSWORD:-${APP_PASSWORD:?Set APP_PASSWORD or MODBUS_MQTT_PASSWORD in .env}}"
+      MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
+      MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
+      BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
+      NCT_MODBUS_STANDBY_WATCHDOG_ZERO: "${NCT_MODBUS_STANDBY_WATCHDOG_ZERO:-true}"
       NCT_HA_LEASE_ENABLED: "true"
       NCT_HA_SYNC_MAINTENANCE_MUTES: "true"
       NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"
       NCT_PEER_MQTT_URL: "${NCT_PEER_MQTT_URL:-ssl://node-b.ot.local:8883}"
       NCT_LEADER_LEASE_TTL_S: "${NCT_LEADER_LEASE_TTL_S:-10}"
       NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
+    volumes:
+      - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ${MODBUS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${MODBUS_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
+      - nct_modbus_tmp:/tmp
+
+volumes:
+  nct_bvms_tmp:
+  nct_genetec_tmp:
+  nct_modbus_tmp:
