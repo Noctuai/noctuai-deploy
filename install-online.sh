@@ -18,7 +18,9 @@ done
 LICENSE_SRC=""
 HOST_SAN="${NCT_HOST_SAN:-}"
 BIND_IP=""
-ENABLE_BRIDGES="false"
+BRIDGE_PROFILES=""
+SHARED_CA_DIR=""
+STAGE3_MODE_CLI=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --license-file)
@@ -41,13 +43,60 @@ while [[ $# -gt 0 ]]; do
       BIND_IP="$2"
       shift 2
       ;;
-    --bridges) ENABLE_BRIDGES="true"; shift 1 ;;
+    --ca-dir)
+      [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--ca-dir requires a shared Root CA directory containing ca.crt & ca.key" >&2; exit 2; }
+      SHARED_CA_DIR="$2"
+      shift 2
+      ;;
+    --stage3=*)
+      STAGE3_MODE_CLI="${1#--stage3=}"
+      case "$STAGE3_MODE_CLI" in
+        auto|on|off) ;;
+        *) echo "Unsupported --stage3 value: $STAGE3_MODE_CLI (valid: auto, on, off)" >&2; exit 2 ;;
+      esac
+      shift 1
+      ;;
+    --stage3)
+      [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--stage3 requires a value: auto, on, or off" >&2; exit 2; }
+      STAGE3_MODE_CLI="$2"
+      case "$STAGE3_MODE_CLI" in
+        auto|on|off) ;;
+        *) echo "Unsupported --stage3 value: $STAGE3_MODE_CLI (valid: auto, on, off)" >&2; exit 2 ;;
+      esac
+      shift 2
+      ;;
+    --bridges=*)
+      BRIDGE_PROFILES="${1#--bridges=}"
+      [[ -n "$BRIDGE_PROFILES" ]] || { echo "--bridges= requires comma-separated profiles (bvms,genetec,modbus,all-bridges)" >&2; exit 2; }
+      shift 1
+      ;;
+    --bridges)
+      if [[ $# -ge 2 && "${2:-}" != --* ]]; then
+        BRIDGE_PROFILES="$2"
+        shift 2
+      else
+        BRIDGE_PROFILES="all-bridges"
+        shift 1
+      fi
+      ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --bridges)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec])" >&2
       exit 2
       ;;
   esac
 done
+
+COMPOSE_BRIDGE_ARGS=()
+if [[ -n "$BRIDGE_PROFILES" ]]; then
+  COMPOSE_BRIDGE_ARGS=(-f docker-compose.yml -f docker-compose.bridges.yml)
+  IFS=',' read -r -a _PROFS <<< "$BRIDGE_PROFILES"
+  for _p in "${_PROFS[@]}"; do
+    case "$_p" in
+      bvms|genetec|modbus|all-bridges) COMPOSE_BRIDGE_ARGS+=(--profile "$_p") ;;
+      *) echo "Unsupported bridge profile: $_p (valid: bvms, genetec, modbus, all-bridges)" >&2; exit 2 ;;
+    esac
+  done
+fi
 
 mkdir -p ./self-serve ./certs ./.ca-private ./models ./vpa-data/output/reports ./mosquitto/config ./nct-pgdata ./kafka_data
 chmod 0700 ./.ca-private
@@ -70,15 +119,17 @@ GEN_SCRIPT="./generate_local_secrets_and_tls.py"
 
 if [[ ! -f ./.env ]]; then
   cp ./.env.template ./.env
-  python3 "$GEN_SCRIPT" --env-file ./.env --certs-dir ./certs --ca-key-dir ./.ca-private ${HOST_SAN:+--san "$HOST_SAN"} ${BIND_IP:+--bind-ip "$BIND_IP"}
+  python3 "$GEN_SCRIPT" --env-file ./.env --certs-dir ./certs --ca-key-dir ./.ca-private ${SHARED_CA_DIR:+--ca-dir "$SHARED_CA_DIR"} ${HOST_SAN:+--san "$HOST_SAN"} ${BIND_IP:+--bind-ip "$BIND_IP"}
   chmod 0600 ./.env
 elif [[ -n "$BIND_IP" ]]; then
   sed -i "s/^GATEWAY_BIND_IP=.*/GATEWAY_BIND_IP=${BIND_IP}/; s/^MQTT_BIND_IP=.*/MQTT_BIND_IP=${BIND_IP}/; s/^MODBUS_BIND_IP=.*/MODBUS_BIND_IP=${BIND_IP}/" ./.env
 fi
 
-# Align strict non-root TLS/mTLS key ownership per service (gateway 101:1883, bridges 10001, SSO 65532)
-[[ -f ./certs/tls.key ]] && chmod 0640 ./certs/tls.key && chown 101:1883 ./certs/tls.key ./certs/tls.crt
-[[ -f ./certs/client.key ]] && chmod 0640 ./certs/client.key && chown 10001:10001 ./certs/client.key ./certs/client.crt
+# Align strict non-root per-service 0600 TLS/mTLS key ownership (zero cross-container key sharing)
+[[ -f ./certs/gateway.key ]] && chmod 0600 ./certs/gateway.key && chown 101:101 ./certs/gateway.key ./certs/gateway.crt
+[[ -f ./certs/mqtt.key ]] && chmod 0600 ./certs/mqtt.key && chown 1883:1883 ./certs/mqtt.key ./certs/mqtt.crt
+[[ -f ./certs/cluster.key ]] && chmod 0600 ./certs/cluster.key && chown 10001:10001 ./certs/cluster.key ./certs/cluster.crt
+[[ -f ./certs/client.key ]] && chmod 0600 ./certs/client.key && chown 10001:10001 ./certs/client.key ./certs/client.crt
 [[ -f ./certs/sso.key ]] && chmod 0600 ./certs/sso.key && chown 65532:65532 ./certs/sso.key ./certs/sso.crt
 [[ -f ./certs/ca.crt ]] && chmod 0644 ./certs/ca.crt
 chown -R 10001:10001 ./models ./vpa-data
@@ -86,8 +137,164 @@ chown -R 999:999 ./nct-pgdata
 chown -R 1000:1000 ./kafka_data
 chown -R 1883:1883 ./mosquitto
 
-if [[ "$ENABLE_BRIDGES" == "true" ]]; then
-  docker compose -f docker-compose.yml -f docker-compose.bridges.yml --profile all-bridges pull --quiet
+# --- Stage-3 Contextual AI Auto-Detection (--stage3 auto|on|off) ---
+# Keeps 2-stage standard mode (0 GB extra VRAM) on single 8 GB GPUs or when weights are absent.
+# Automatically enables one shared local Stage-3 service on:
+#   - 1x GPU >= 16 GB class (>= 15000 MiB, e.g. T4/L4/A4000/A4500) -> same GPU
+#   - 2+ GPUs >= 8 GB class (>= 7500 MiB each, e.g. 2x RTX 3070 Ti) -> dedicated secondary GPU
+upsert_env_var() {
+  local file="$1" key="$2" val="$3"
+  if grep -q "^${key}=" "$file" 2>/dev/null; then
+    sed -i "s|^${key}=.*|${key}=${val}|" "$file"
+  else
+    printf '%s=%s\n' "$key" "$val" >> "$file"
+  fi
+}
+
+update_compose_profile() {
+  local file="$1" target="$2" action="$3"
+  local current next="" item
+  current="$(grep -m1 '^COMPOSE_PROFILES=' "$file" 2>/dev/null | cut -d= -f2- || true)"
+  IFS=',' read -r -a _existing_profs <<< "$current"
+  for item in "${_existing_profs[@]}"; do
+    item="${item//[[:space:]]/}"
+    [[ -z "$item" ]] && continue
+    [[ "$item" == "vlm-gate" || "$item" == "prompt-ai" ]] && continue
+    next="${next:+${next},}${item}"
+  done
+  if [[ "$action" == "add" && -n "$target" ]]; then
+    next="${next:+${next},}${target}"
+  fi
+  upsert_env_var "$file" "COMPOSE_PROFILES" "$next"
+}
+
+detect_stage3_profile() {
+  if [[ -f ./docker-compose.yml ]]; then
+    if grep -qE '^[[:space:]]+nct-vlm-gate:' ./docker-compose.yml; then
+      printf 'vlm-gate'
+    elif grep -qE '^[[:space:]]+nct-prompt-worker:' ./docker-compose.yml; then
+      printf 'prompt-ai'
+    fi
+  fi
+}
+
+stage3_weights_present() {
+  local models_dir="$1" model_name="${2:-}"
+  [[ -d "$models_dir" ]] || return 1
+  if [[ -n "$model_name" && -d "${models_dir}/${model_name}" ]]; then
+    if find "${models_dir}/${model_name}" -maxdepth 1 -type f \( -name '*.safetensors' -o -name 'model.safetensors.index.json' -o -name '*.bin' -o -name '*.plan' \) 2>/dev/null | grep -q .; then
+      return 0
+    fi
+  fi
+  local cfg parent
+  while IFS= read -r cfg; do
+    parent="$(dirname "$cfg")"
+    if find "$parent" -maxdepth 1 -type f \( -name '*.safetensors' -o -name 'model.safetensors.index.json' \) 2>/dev/null | grep -q .; then
+      return 0
+    fi
+  done < <(find "$models_dir" -maxdepth 2 -type f -name 'config.json' 2>/dev/null || true)
+  return 1
+}
+
+STAGE3_MODE="$STAGE3_MODE_CLI"
+[[ -z "$STAGE3_MODE" ]] && STAGE3_MODE="${NCT_STAGE3_MODE:-}"
+[[ -z "$STAGE3_MODE" ]] && STAGE3_MODE="$(grep -m1 '^NCT_STAGE3_MODE=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || true)"
+STAGE3_MODE="${STAGE3_MODE:-auto}"
+case "$STAGE3_MODE" in
+  auto|on|off) ;;
+  *) echo "Unsupported NCT_STAGE3_MODE: $STAGE3_MODE (valid: auto, on, off)" >&2; exit 2 ;;
+esac
+
+STAGE3_PROFILE="$(detect_stage3_profile || true)"
+PRIMARY_GPU_ID="$(grep -m1 '^NVIDIA_GPU_ID=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || true)"
+PRIMARY_GPU_ID="${PRIMARY_GPU_ID:-0}"
+VLM_MODELS_DIR="$(grep -m1 '^NCT_VLM_MODELS_DIR=' ./.env 2>/dev/null | cut -d= -f2- || true)"
+VLM_MODELS_DIR="${VLM_MODELS_DIR:-./models}"
+VLM_MODEL_NAME="$(grep -m1 '^NCT_VLM_MODEL_NAME=' ./.env 2>/dev/null | cut -d= -f2- || true)"
+
+WEIGHTS_OK="false"
+stage3_weights_present "$VLM_MODELS_DIR" "$VLM_MODEL_NAME" && WEIGHTS_OK="true"
+
+GPU_COUNT=0
+GPU_16G_IDX=""
+GPU_8G_COUNT=0
+GPU_8G_FIRST_IDX=""
+GPU_8G_ALT_IDX=""
+GPU_BEST_MB=0
+if command -v nvidia-smi >/dev/null 2>&1; then
+  while IFS=',' read -r g_idx g_mem; do
+    g_idx="${g_idx//[[:space:]]/}"
+    g_mem="${g_mem//[[:space:]]/}"
+    [[ "$g_idx" =~ ^[0-9]+$ && "$g_mem" =~ ^[0-9]+$ ]] || continue
+    GPU_COUNT=$((GPU_COUNT + 1))
+    (( g_mem > GPU_BEST_MB )) && GPU_BEST_MB="$g_mem"
+    if (( g_mem >= 15000 )) && [[ -z "$GPU_16G_IDX" ]]; then
+      GPU_16G_IDX="$g_idx"
+    fi
+    if (( g_mem >= 7500 )); then
+      GPU_8G_COUNT=$((GPU_8G_COUNT + 1))
+      [[ -z "$GPU_8G_FIRST_IDX" ]] && GPU_8G_FIRST_IDX="$g_idx"
+      if [[ "$g_idx" != "$PRIMARY_GPU_ID" && -z "$GPU_8G_ALT_IDX" ]]; then
+        GPU_8G_ALT_IDX="$g_idx"
+      fi
+    fi
+  done < <(nvidia-smi --query-gpu=index,memory.total --format=csv,noheader,nounits 2>/dev/null || true)
+fi
+
+GPU_SUITABLE="false"
+SELECTED_VLM_GPU_ID="$PRIMARY_GPU_ID"
+GPU_REASON="no GPU >= 16 GB or 2x >= 8 GB detected (best: ${GPU_BEST_MB} MiB, count: ${GPU_COUNT})"
+if (( GPU_8G_COUNT >= 2 )); then
+  GPU_SUITABLE="true"
+  SELECTED_VLM_GPU_ID="${GPU_8G_ALT_IDX:-$GPU_8G_FIRST_IDX}"
+  GPU_REASON="${GPU_8G_COUNT}x >= 8 GB GPUs detected -> assigning Stage-3 AI to GPU ${SELECTED_VLM_GPU_ID}"
+elif [[ -n "$GPU_16G_IDX" ]]; then
+  GPU_SUITABLE="true"
+  SELECTED_VLM_GPU_ID="$GPU_16G_IDX"
+  GPU_REASON="single >= 16 GB GPU (${GPU_BEST_MB} MiB) detected -> sharing GPU ${SELECTED_VLM_GPU_ID}"
+fi
+
+STAGE3_ENABLED="false"
+if [[ "$STAGE3_MODE" == "off" ]]; then
+  echo "Stage-3 AI disabled (--stage3 off): running 2-stage standard mode (0 GB extra VRAM)."
+elif [[ "$STAGE3_MODE" == "on" ]]; then
+  if [[ -z "$STAGE3_PROFILE" ]]; then
+    echo "Cannot enable --stage3 on: docker-compose.yml defines neither nct-vlm-gate nor nct-prompt-worker." >&2
+    exit 2
+  fi
+  STAGE3_ENABLED="true"
+  [[ "$GPU_SUITABLE" != "true" ]] && echo "Warning: --stage3 on forced despite hardware profile (${GPU_REASON})." >&2
+  [[ "$WEIGHTS_OK" != "true" ]] && echo "Warning: --stage3 on forced, but no Stage-3 weights found in ${VLM_MODELS_DIR}." >&2
+  echo "Stage-3 AI forced ON (profile: ${STAGE3_PROFILE}, GPU ${SELECTED_VLM_GPU_ID})."
+else
+  if [[ -z "$STAGE3_PROFILE" ]]; then
+    echo "Stage-3 AI auto-check: no optional Stage-3 service in docker-compose.yml -> 2-stage standard mode."
+  elif [[ "$GPU_SUITABLE" != "true" ]]; then
+    echo "Stage-3 AI auto-check: ${GPU_REASON} -> 2-stage standard mode (0 GB extra VRAM)."
+  elif [[ "$WEIGHTS_OK" != "true" ]]; then
+    echo "Stage-3 AI auto-check: ${GPU_REASON}, but no Stage-3 weights found in ${VLM_MODELS_DIR} -> 2-stage standard mode."
+  else
+    STAGE3_ENABLED="true"
+    echo "Stage-3 AI auto-check: ${GPU_REASON} with local weights in ${VLM_MODELS_DIR} -> enabling profile '${STAGE3_PROFILE}'."
+  fi
+fi
+
+if [[ "$STAGE3_ENABLED" == "true" ]]; then
+  upsert_env_var ./.env "NCT_VLM_GATE_ENABLED" "true"
+  upsert_env_var ./.env "NVIDIA_VLM_GPU_ID" "$SELECTED_VLM_GPU_ID"
+  update_compose_profile ./.env "$STAGE3_PROFILE" "add"
+  COMPOSE_BRIDGE_ARGS+=(--profile "$STAGE3_PROFILE")
+else
+  upsert_env_var ./.env "NCT_VLM_GATE_ENABLED" "false"
+  update_compose_profile ./.env "$STAGE3_PROFILE" "remove"
+fi
+chmod 0600 ./.env
+
+# registry.noctuai.com serves signed read-only OCI container layers over HTTPS :443 without login
+# (encrypted neural weights inside ./models unlock exclusively via local Ed25519 ./self-serve/license.key).
+# Private enterprise mirrors requiring credentials may pre-authenticate via `docker login` before running this script.
+if [[ ${#COMPOSE_BRIDGE_ARGS[@]} -gt 0 ]]; then
+  docker compose "${COMPOSE_BRIDGE_ARGS[@]}" pull --quiet
 else
   docker compose pull --quiet
 fi
@@ -100,8 +307,8 @@ if [[ ! -s ./mosquitto/config/passwd ]] && grep -q '^APP_PASSWORD=' ./.env; then
     [[ -n "$RO_PW" ]] && printf 'scada_ro:%s\n' "$RO_PW"
   } | docker compose run --rm --no-deps -i -v "$(pwd)/mosquitto/config:/mosquitto/config:rw" --entrypoint sh nct-mosquitto -c 'umask 077 && cat > /mosquitto/config/passwd && mosquitto_passwd -U /mosquitto/config/passwd && chown 1883:1883 /mosquitto/config/passwd && chmod 0640 /mosquitto/config/passwd'
 fi
-if [[ "$ENABLE_BRIDGES" == "true" ]]; then
-  docker compose -f docker-compose.yml -f docker-compose.bridges.yml --profile all-bridges up -d --remove-orphans
+if [[ ${#COMPOSE_BRIDGE_ARGS[@]} -gt 0 ]]; then
+  docker compose "${COMPOSE_BRIDGE_ARGS[@]}" up -d --remove-orphans
 else
   docker compose up -d --remove-orphans
 fi

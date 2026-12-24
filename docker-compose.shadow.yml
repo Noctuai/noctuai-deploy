@@ -31,7 +31,7 @@ services:
       ENGINE_OPERATING_MODE: "shadow"
 
   nct-vision-engine-shadow:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.1}
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.1@sha256:2469207fcbe9744748b33046686204ac7dcac59ee8517db8859cc1f487372b3d}
     profiles: ["shadow-cli"]
     container_name: nct-vision-engine-shadow
     restart: unless-stopped

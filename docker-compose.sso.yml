@@ -41,7 +41,9 @@ services:
       OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
       OAUTH2_PROXY_COOKIE_SAMESITE: "lax"
     volumes:
-      - ./certs:/etc/noctuai/certs:ro
+      - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ./certs/sso.crt:/etc/noctuai/certs/sso.crt:ro
+      - ./certs/sso.key:/etc/noctuai/certs/sso.key:ro
     depends_on:
       nct-gateway:
         condition: service_started

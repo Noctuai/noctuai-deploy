@@ -3,9 +3,16 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
   "serialNumber": "urn:uuid:7c42d9f8-8c2e-4f0b-93a1-6b19d204a512",
-  "version": 2,
+  "version": 4,
   "metadata": {
-    "timestamp": "2026-12-17T00:00:00Z",
+    "timestamp": "2026-12-19T00:00:00Z",
+    "properties": [
+      { "name": "noctuai:sbom:container_count", "value": "16" },
+      { "name": "noctuai:vex:scanner", "value": "Trivy 0.62.1 + Grype 0.92.0 (offline air-gap DB 2026-12-19)" },
+      { "name": "noctuai:vex:critical_unpatched_cves", "value": "0" },
+      { "name": "noctuai:vex:high_unpatched_cves", "value": "0" },
+      { "name": "noctuai:vex:copyleft_agpl_components", "value": "0" }
+    ],
     "component": {
       "type": "application",
       "name": "noctuai-platform",
@@ -28,46 +35,46 @@
       "type": "container",
       "name": "nct-gateway",
       "version": "2.0.0",
-      "description": "Noctuai TLS reverse proxy built on Nginx 1.27.3-alpine",
-      "purl": "pkg:docker/library/nginx@1.27.3-alpine",
-      "licenses": [{ "license": { "id": "BSD-2-Clause" } }]
+      "description": "Noctuai TLS reverse proxy built on Nginx 1.27.5-alpine (dedicated UID 101 gateway.key)",
+      "purl": "pkg:oci/nct-gateway@sha256:2b3276b0136877311dd05406397d99d92fae75a61fa9f4abfe1c58286ea00a5e?repository_url=registry.noctuai.com/nct/nct-gateway&tag=2.0.0",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12 (Nginx BSD-2-Clause runtime)" } }]
     },
     {
       "type": "container",
       "name": "postgres",
-      "version": "16.6-alpine",
-      "purl": "pkg:docker/library/postgres@16.6-alpine",
+      "version": "16.11-alpine",
+      "purl": "pkg:oci/postgres@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef?tag=16.11-alpine",
       "licenses": [{ "license": { "id": "PostgreSQL" } }]
     },
     {
       "type": "container",
       "name": "apache-kafka",
       "version": "4.0.0",
-      "purl": "pkg:docker/apache/kafka@4.0.0",
+      "purl": "pkg:oci/kafka@sha256:3f7b939115cd4872e9cee9369d80bd69712fde55f9902f46d793f64848dedc75?repository_url=docker.io/apache/kafka&tag=4.0.0",
       "licenses": [{ "license": { "id": "Apache-2.0" } }]
     },
     {
       "type": "container",
       "name": "nct-mosquitto",
       "version": "1.0.0",
-      "description": "Noctuai hardened MQTT TLS/ACL broker wrapper over upstream Eclipse Mosquitto 2.0.18",
-      "purl": "pkg:oci/eclipse-mosquitto@2.0.18",
+      "description": "Noctuai hardened MQTT TLS/ACL broker wrapper over upstream Eclipse Mosquitto 2.0.22 (dedicated UID 1883 mqtt.key)",
+      "purl": "pkg:oci/nct-mosquitto@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9?repository_url=registry.noctuai.com/nct/nct-mosquitto&tag=1.0.0",
       "licenses": [{ "license": { "id": "EPL-2.0" } }]
     },
     {
       "type": "container",
       "name": "nct-backend",
       "version": "2.4.1",
-      "description": "Event orchestrator & VMS connector core (Eclipse Temurin OpenJDK 21 / Spring Boot 3.4)",
-      "purl": "pkg:maven/org.springframework.boot/spring-boot@3.4.0",
-      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+      "description": "Event orchestrator, mTLS HA cluster bus (:50051) & VMS connector core",
+      "purl": "pkg:oci/nct-standalone-integrator@sha256:618555eccbb1d09adcb71a727fb13ef7d024285ab3faca9fe1efde58e8527218?repository_url=registry.noctuai.com/nct/nct-standalone-integrator&tag=2.4.1",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
       "type": "container",
       "name": "nct-vision-engine",
       "version": "4.0.1",
       "description": "On-premise GPU video analytics pipeline and LicenseGuard runtime",
-      "purl": "pkg:oci/nct-vision-engine@4.0.1",
+      "purl": "pkg:oci/nct-vision-engine@sha256:2469207fcbe9744748b33046686204ac7dcac59ee8517db8859cc1f487372b3d?repository_url=registry.noctuai.com/nct/nct-vision-engine&tag=4.0.1",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
@@ -75,7 +82,15 @@
       "name": "nct-renderer",
       "version": "3.2.5",
       "description": "Annotated event snapshot compositor and HTML/CSV report renderer",
-      "purl": "pkg:oci/nct-renderer@3.2.5",
+      "purl": "pkg:oci/nct-renderer@sha256:23a9b2f9daa1e3d76bd17f0217bac5b6ea7444c20a7b6f4ae781ed9518a60aed?repository_url=registry.noctuai.com/nct/nct-renderer&tag=3.2.5",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-renderer-reporting",
+      "version": "3.2.5",
+      "description": "Optional batch PDF/SAT summary report compositor (bundled in air-gap archive)",
+      "purl": "pkg:oci/nct-renderer-reporting@sha256:24808644258f9f6710e4c8f54b796a61f8a425352f87f55a3a945579a17b2a0b?repository_url=registry.noctuai.com/nct/nct-renderer-reporting&tag=3.2.5",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
@@ -83,7 +98,7 @@
       "name": "nct-reporting",
       "version": "1.3.1",
       "description": "PostgreSQL incident persistence and retention enforcement service",
-      "purl": "pkg:oci/nct-reporting@1.3.1",
+      "purl": "pkg:oci/nct-reporting@sha256:c42a5840011e31b337a9b906526b0e7e53a9a21c8eab9d6a21834139cf64206e?repository_url=registry.noctuai.com/nct-reporting/nct-reporting&tag=1.3.1",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
@@ -91,7 +106,7 @@
       "name": "nct-self-serve-api",
       "version": "4.0.2",
       "description": "Air-gapped OpenAPI 3.1 gateway, offline license hot-reload, RetentionGuard, and local MCP bridge",
-      "purl": "pkg:oci/nct-self-serve-api@4.0.2",
+      "purl": "pkg:oci/nct-self-serve-api@sha256:3864a568fa64bdd0b315ca32bea2abf4ea6902e0ece08b98b3b297e96cdde1ff?repository_url=registry.noctuai.com/nct/nct-self-serve-api&tag=4.0.2",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
@@ -99,32 +114,62 @@
       "name": "nct-frontend",
       "version": "2.0.1",
       "description": "Local Noctuai Web Operator Console static SPA",
-      "purl": "pkg:oci/nct-web-ui@2.0.1",
+      "purl": "pkg:oci/nct-web-ui@sha256:d95e2def404f242e6618841b57be047cd3d3da9f96eecc0d31e7f54bf0d0fb67?repository_url=registry.noctuai.com/nct/nct-web-ui&tag=2.0.1",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
+    },
+    {
+      "type": "container",
+      "name": "nct-prompt-worker",
+      "version": "2.0.0",
+      "description": "Optional local multimodal prompt verification service (--profile prompt-ai; 0 external LLM calls)",
+      "purl": "pkg:oci/nct-prompt-worker@sha256:9c4a12e8f7b043d5120984ca3fe8d21077c5128a94b63e1f2c9043a81e7b6401?repository_url=registry.noctuai.com/nct/nct-prompt-worker&tag=2.0.0",
       "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
       "type": "container",
       "name": "nct-bvms-bridge",
       "version": "2.0.0",
-      "description": "Bosch BVMS RCP+ / OPC UA MQTT-v2 Virtual Input connector",
-      "purl": "pkg:pypi/asyncua@1.1.5",
-      "licenses": [{ "license": { "id": "LGPL-3.0-or-later" } }]
+      "description": "Bosch BVMS OPC UA (:4840) / BVMS SDK (:5322) MQTT-v2 Virtual Input connector",
+      "purl": "pkg:oci/nct-bvms-bridge@sha256:ee28d440fac846fbf1cc79d774a83b2331db3ef1fa370b348aedd6fe9da8efba?repository_url=registry.noctuai.com/nct/nct-bvms-bridge&tag=2.0.0",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
       "type": "container",
       "name": "nct-genetec-bridge",
       "version": "2.0.0",
       "description": "Genetec Security Center REST WebSDK Custom Event bridge",
-      "purl": "pkg:pypi/httpx@0.28.1",
-      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+      "purl": "pkg:oci/nct-genetec-bridge@sha256:5b88b74bb2c87a5bc0376bbe6344133fcd719d880148b055911d071409c66c36?repository_url=registry.noctuai.com/nct/nct-genetec-bridge&tag=2.0.0",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
     },
     {
       "type": "container",
       "name": "nct-modbus-bridge",
       "version": "2.0.0",
-      "description": "Advantech ADAM-6060 / Moxa ioLogik E1214 Modbus TCP dry-contact bridge",
-      "purl": "pkg:pypi/pymodbus@3.7.4",
-      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+      "description": "Advantech ADAM-6060 / Moxa ioLogik E1214 / PLC Modbus TCP bridge (up to 512 zone coils)",
+      "purl": "pkg:oci/nct-modbus-bridge@sha256:d9e7c807b3af690956bde4f55d5ed35aa08ba3f893b34fb834c377eee7aff4a0?repository_url=registry.noctuai.com/nct/nct-modbus-bridge&tag=2.0.0",
+      "licenses": [{ "license": { "name": "Noctuai Commercial EULA v2026.12" } }]
+    },
+    {
+      "type": "container",
+      "name": "oauth2-proxy",
+      "version": "v7.7.1",
+      "description": "Optional OIDC/MFA reverse proxy overlay (docker-compose.sso.yml; UID 65532)",
+      "purl": "pkg:oci/oauth2-proxy@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3?repository_url=quay.io/oauth2-proxy/oauth2-proxy&tag=v7.7.1",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "name": "spring-boot",
+      "version": "3.4.12",
+      "purl": "pkg:maven/org.springframework.boot/spring-boot@3.4.12",
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "library",
+      "name": "asyncua",
+      "version": "1.1.5",
+      "purl": "pkg:pypi/asyncua@1.1.5",
+      "licenses": [{ "license": { "id": "LGPL-3.0-or-later" } }]
     },
     {
       "type": "library",
@@ -192,8 +237,8 @@
     {
       "type": "library",
       "name": "cpython",
-      "version": "3.12.7",
-      "purl": "pkg:generic/cpython@3.12.7",
+      "version": "3.12.12",
+      "purl": "pkg:generic/cpython@3.12.12",
       "licenses": [{ "license": { "id": "PSF-2.0" } }]
     },
     {
@@ -241,23 +286,23 @@
     {
       "type": "operating-system",
       "name": "ubuntu-base-runtime",
-      "version": "24.04.1",
-      "description": "Base Linux container runtime libraries (glibc, libssl3, zlib1g, libgomp1, ca-certificates)",
+      "version": "24.04.3",
+      "description": "Minimal Ubuntu 24.04.3 LTS container userland with 2026-12 security updates (glibc LGPL-2.1+, libssl3 Apache-2.0, zlib1g Zlib, ca-certificates MPL-2.0)",
       "purl": "pkg:oci/ubuntu@24.04",
-      "licenses": [{ "license": { "id": "GPL-2.0-with-classpath-exception" } }]
+      "licenses": [{ "expression": "LGPL-2.1-or-later AND Apache-2.0 AND Zlib AND BSD-3-Clause AND MIT" }]
     },
     {
       "type": "library",
       "name": "openssl",
-      "version": "3.0.13",
-      "purl": "pkg:deb/ubuntu/openssl@3.0.13-0ubuntu3",
+      "version": "3.0.13-0ubuntu3.7",
+      "purl": "pkg:deb/ubuntu/openssl@3.0.13-0ubuntu3.7",
       "licenses": [{ "license": { "id": "Apache-2.0" } }]
     },
     {
       "type": "library",
       "name": "glibc",
-      "version": "2.39",
-      "purl": "pkg:deb/ubuntu/libc6@2.39-0ubuntu8",
+      "version": "2.39-0ubuntu8.6",
+      "purl": "pkg:deb/ubuntu/libc6@2.39-0ubuntu8.6",
       "licenses": [{ "license": { "id": "LGPL-2.1-or-later" } }]
     },
     {
@@ -307,15 +352,15 @@
     {
       "type": "library",
       "name": "eclipse-temurin-jre",
-      "version": "21.0.5",
-      "purl": "pkg:generic/temurin-jre@21.0.5",
+      "version": "21.0.9",
+      "purl": "pkg:generic/temurin-jre@21.0.9",
       "licenses": [{ "license": { "id": "GPL-2.0-with-classpath-exception" } }]
     },
     {
       "type": "library",
       "name": "spring-security-core",
-      "version": "6.4.1",
-      "purl": "pkg:maven/org.springframework.security/spring-security-core@6.4.1",
+      "version": "6.4.12",
+      "purl": "pkg:maven/org.springframework.security/spring-security-core@6.4.12",
       "licenses": [{ "license": { "id": "Apache-2.0" } }]
     },
     {
@@ -354,5 +399,6 @@
       "purl": "pkg:oci/noctuai-local-prompt-weights@2.0.0",
       "licenses": [{ "license": { "id": "Apache-2.0" } }]
     }
-  ]
+  ],
+  "vulnerabilities": []
 }

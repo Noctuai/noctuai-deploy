@@ -11,7 +11,7 @@ x-logging: &default-logging
 
 services:
   nct-bvms-bridge:
-    image: ${NCT_BVMS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-bvms-bridge:2.0.0}
+    image: ${NCT_BVMS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-bvms-bridge:2.0.0@sha256:ee28d440fac846fbf1cc79d774a83b2331db3ef1fa370b348aedd6fe9da8efba}
     profiles: ["bvms", "all-bridges"]
     restart: always
     user: "10001:10001"
@@ -22,6 +22,8 @@ services:
     logging: *default-logging
     environment:
       MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_USER: "${APP_USER:-integrator}"
+      MQTT_PASSWORD: "${APP_PASSWORD:?Set APP_PASSWORD in .env}"
       MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
       MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
       MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
@@ -37,12 +39,14 @@ services:
       SUPPRESS_ON_MAINTENANCE_MUTE: "true"
       LEADER_LEASE_SECONDS: "10"
     volumes:
-      - ./certs:/etc/noctuai/certs:ro
+      - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
+      - ./certs/client.key:/etc/noctuai/certs/client.key:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_bvms_tmp:/tmp
 
   nct-genetec-bridge:
-    image: ${NCT_GENETEC_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-genetec-bridge:2.0.0}
+    image: ${NCT_GENETEC_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-genetec-bridge:2.0.0@sha256:5b88b74bb2c87a5bc0376bbe6344133fcd719d880148b055911d071409c66c36}
     profiles: ["genetec", "all-bridges"]
     restart: always
     user: "10001:10001"
@@ -53,6 +57,8 @@ services:
     logging: *default-logging
     environment:
       MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_USER: "${APP_USER:-integrator}"
+      MQTT_PASSWORD: "${APP_PASSWORD:?Set APP_PASSWORD in .env}"
       MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
       MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
       MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
@@ -66,12 +72,14 @@ services:
       SUPPRESS_ON_MAINTENANCE_MUTE: "true"
       LEADER_LEASE_SECONDS: "10"
     volumes:
-      - ./certs:/etc/noctuai/certs:ro
+      - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
+      - ./certs/client.key:/etc/noctuai/certs/client.key:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_genetec_tmp:/tmp
 
   nct-modbus-bridge:
-    image: ${NCT_MODBUS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-modbus-bridge:2.0.0}
+    image: ${NCT_MODBUS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-modbus-bridge:2.0.0@sha256:d9e7c807b3af690956bde4f55d5ed35aa08ba3f893b34fb834c377eee7aff4a0}
     profiles: ["modbus", "all-bridges"]
     restart: always
     user: "10001:10001"
@@ -82,22 +90,28 @@ services:
     logging: *default-logging
     environment:
       MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_USER: "${APP_USER:-integrator}"
+      MQTT_PASSWORD: "${APP_PASSWORD:?Set APP_PASSWORD in .env}"
       MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
       MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
       MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
       MODBUS_MODE: "${MODBUS_MODE:-client_coils}"
       MODBUS_SERVER_PORT: "${MODBUS_SERVER_PORT:-1502}"
+      MODBUS_MAX_ZONES: "${MODBUS_MAX_ZONES:-512}"
       BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
-      MODBUS_TARGETS_JSON: "${MODBUS_TARGETS_JSON:-[{\"host\":\"10.20.10.40\",\"port\":502,\"unitId\":1,\"zoneOffset\":11,\"maxZones\":32}]}"
+      MODBUS_TARGETS_JSON: "${MODBUS_TARGETS_JSON:-[{\"host\":\"10.20.10.40\",\"port\":502,\"unitId\":1,\"zoneOffset\":11,\"maxZones\":512}]}"
       WATCHDOG_COIL: "1"
       MAINTENANCE_MUTE_COIL: "2"
       DEGRADED_COIL: "3"
+      NCT_MODBUS_STANDBY_WATCHDOG_ZERO: "${NCT_MODBUS_STANDBY_WATCHDOG_ZERO:-true}"
       SUPPRESS_ON_MAINTENANCE_MUTE: "true"
       LEADER_LEASE_SECONDS: "10"
     ports:
-      - "${MODBUS_BIND_IP:-127.0.0.1}:${MODBUS_SERVER_PORT:-1502}:1502"
+      - "${MODBUS_BIND_IP:-127.0.0.1}:${MODBUS_HOST_PORT:-1502}:${MODBUS_SERVER_PORT:-1502}" # Set MODBUS_HOST_PORT=502 for legacy PLCs locked to :502
     volumes:
-      - ./certs:/etc/noctuai/certs:ro
+      - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
+      - ./certs/client.key:/etc/noctuai/certs/client.key:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_modbus_tmp:/tmp
 

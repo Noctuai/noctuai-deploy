@@ -4,8 +4,10 @@
 Runs strictly locally during initial installation (`install-online.sh` or `load-airgap-images.sh`).
 Makes zero network calls and generates random per-host passwords, JWT secrets, and an
 isolated local Root CA (`./certs/ca.crt`) + least-privilege keypairs for:
-- Gateway & Mosquitto server TLS (`tls.crt`/`tls.key`, 0640)
-- VMS/SCADA bridge mTLS clients (`client.crt`/`client.key`, 0640 for UID 10001)
+- Gateway HTTPS server TLS (`gateway.crt`/`gateway.key`, 0600 for UID 101)
+- Mosquitto MQTT mTLS broker (`mqtt.crt`/`mqtt.key`, 0600 for UID 1883)
+- Active-Active HA mTLS gRPC cluster bus (`cluster.crt`/`cluster.key`, 0600 for UID 10001)
+- VMS/SCADA bridge mTLS clients (`client.crt`/`client.key`, 0600 for UID 10001)
 - Optional OIDC/SSO oauth2-proxy (`sso.crt`/`sso.key`, 0600 for UID 65532)
 """
 from __future__ import annotations
@@ -67,12 +69,13 @@ def sign_leaf_cert(
     eku: str,
     san_csv: str | None,
     mode: int,
+    force_renew: bool = False,
 ) -> None:
     key_path = certs_dir / f"{name}.key"
     csr_path = certs_dir / f"{name}.csr"
     crt_path = certs_dir / f"{name}.crt"
     ext_path = certs_dir / f"{name}.ext"
-    if crt_path.exists() and key_path.exists():
+    if crt_path.exists() and key_path.exists() and not force_renew:
         return
 
     subprocess.run(
@@ -116,13 +119,28 @@ def generate_local_tls(
     certs_dir: Path,
     extra_san: str | None = None,
     ca_key_dir: Path | None = None,
+    shared_ca_dir: Path | None = None,
+    renew_leaves: bool = False,
 ) -> None:
     certs_dir.mkdir(parents=True, exist_ok=True)
-    private_ca_dir = ca_key_dir if ca_key_dir is not None else certs_dir.parent / ".ca-private"
-    private_ca_dir.mkdir(parents=True, exist_ok=True)
-    os.chmod(private_ca_dir, 0o700)
-    ca_key = private_ca_dir / "ca.key"
-    ca_crt = certs_dir / "ca.crt"
+    if shared_ca_dir is not None:
+        src_ca_crt = shared_ca_dir / "ca.crt"
+        src_ca_key = shared_ca_dir / "ca.key"
+        if not (src_ca_crt.is_file() and src_ca_key.is_file()):
+            raise FileNotFoundError(
+                f"--ca-dir must contain both ca.crt and ca.key for Active-Active HA shared-CA enrollment: {shared_ca_dir}"
+            )
+        ca_crt = certs_dir / "ca.crt"
+        if not (ca_crt.exists() and ca_crt.samefile(src_ca_crt)):
+            shutil.copy2(src_ca_crt, ca_crt)
+            os.chmod(ca_crt, 0o644)
+        ca_key = src_ca_key
+    else:
+        private_ca_dir = ca_key_dir if ca_key_dir is not None else certs_dir.parent / ".ca-private"
+        private_ca_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(private_ca_dir, 0o700)
+        ca_key = private_ca_dir / "ca.key"
+        ca_crt = certs_dir / "ca.crt"
 
     if not shutil.which("openssl"):
         raise RuntimeError("openssl binary is required on the host to generate local TLS certs.")
@@ -130,7 +148,7 @@ def generate_local_tls(
     if not (ca_crt.exists() and ca_key.exists()):
         subprocess.run(
             [
-                "openssl", "req", "-x509", "-newkey", "rsa:4096", "-sha256", "-days", "1825",
+                "openssl", "req", "-x509", "-newkey", "rsa:4096", "-sha256", "-days", "3650",
                 "-nodes", "-keyout", str(ca_key), "-out", str(ca_crt),
                 "-subj", "/CN=Noctuai-Local-OT-CA/O=Noctuai On-Premise",
                 "-addext", "basicConstraints=critical,CA:TRUE",
@@ -149,6 +167,7 @@ def generate_local_tls(
         f"DNS:{hostname}",
         "DNS:nct-mosquitto",
         "DNS:nct-gateway",
+        "DNS:nct-backend",
         "DNS:oauth2-proxy",
         "IP:127.0.0.1",
     ]
@@ -170,9 +189,11 @@ def generate_local_tls(
                 san_entries.append(tok)
 
     san_csv = ",".join(san_entries)
-    sign_leaf_cert(certs_dir, "tls", hostname, ca_crt, ca_key, "serverAuth,clientAuth", san_csv, 0o640)
-    sign_leaf_cert(certs_dir, "client", "noctuai-bridge-client", ca_crt, ca_key, "clientAuth", None, 0o640)
-    sign_leaf_cert(certs_dir, "sso", f"{hostname}-sso", ca_crt, ca_key, "serverAuth", san_csv, 0o600)
+    sign_leaf_cert(certs_dir, "gateway", hostname, ca_crt, ca_key, "serverAuth", san_csv, 0o600, force_renew=renew_leaves)
+    sign_leaf_cert(certs_dir, "mqtt", f"{hostname}-mqtt", ca_crt, ca_key, "serverAuth,clientAuth", san_csv, 0o600, force_renew=renew_leaves)
+    sign_leaf_cert(certs_dir, "cluster", f"{hostname}-cluster-bus", ca_crt, ca_key, "serverAuth,clientAuth", san_csv, 0o600, force_renew=renew_leaves)
+    sign_leaf_cert(certs_dir, "client", "noctuai-bridge-client", ca_crt, ca_key, "clientAuth", None, 0o600, force_renew=renew_leaves)
+    sign_leaf_cert(certs_dir, "sso", f"{hostname}-sso", ca_crt, ca_key, "serverAuth", san_csv, 0o600, force_renew=renew_leaves)
 
 
 def main() -> None:
@@ -180,13 +201,31 @@ def main() -> None:
     parser.add_argument("--env-file", type=Path, default=Path("./.env"))
     parser.add_argument("--certs-dir", type=Path, default=Path("./certs"))
     parser.add_argument("--ca-key-dir", type=Path, default=Path("./.ca-private"))
+    parser.add_argument(
+        "--ca-dir",
+        type=Path,
+        default=None,
+        help="Optional shared Root CA directory (containing ca.crt & ca.key) for Active-Active HA secondary node enrollment.",
+    )
     parser.add_argument("--san", type=str, default=None, help="Optional comma-separated host LAN IPs or DNS FQDNs.")
     parser.add_argument("--bind-ip", type=str, default=None, help="Optional NIC 2 management IP for GATEWAY_BIND_IP and MQTT_BIND_IP.")
+    parser.add_argument(
+        "--renew-leaf-certs",
+        action="store_true",
+        help="Rotate 397-day leaf TLS certificates (gateway, mqtt, cluster, client, sso) against existing ca.crt without modifying .env secrets.",
+    )
     args = parser.parse_args()
 
     combined_san = ",".join(x for x in [args.san, args.bind_ip] if x) or None
-    generate_secrets_in_env(args.env_file, bind_ip=args.bind_ip)
-    generate_local_tls(args.certs_dir, extra_san=combined_san, ca_key_dir=args.ca_key_dir)
+    if not args.renew_leaf_certs:
+        generate_secrets_in_env(args.env_file, bind_ip=args.bind_ip)
+    generate_local_tls(
+        args.certs_dir,
+        extra_san=combined_san,
+        ca_key_dir=args.ca_key_dir,
+        shared_ca_dir=args.ca_dir,
+        renew_leaves=args.renew_leaf_certs,
+    )
 
     mosq_dir = args.env_file.resolve().parent / "mosquitto" / "config"
     mosq_dir.mkdir(parents=True, exist_ok=True)
@@ -195,8 +234,8 @@ def main() -> None:
         mosq_conf.write_text(
             "listener 8883\n"
             "cafile /mosquitto/certs/ca.crt\n"
-            "certfile /mosquitto/certs/tls.crt\n"
-            "keyfile /mosquitto/certs/tls.key\n"
+            "certfile /mosquitto/certs/mqtt.crt\n"
+            "keyfile /mosquitto/certs/mqtt.key\n"
             "require_certificate true\n"
             "use_identity_as_username false\n"
             "allow_anonymous false\n"
