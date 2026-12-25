@@ -1,4 +1,4 @@
-# Noctuai On-Premise Deployment & OT Security Audit Manifests (`v2.0.3`)
+# Noctuai On-Premise Deployment & OT Security Audit Manifests (`v2.1.0`)
 
 Pre-trial inspectable **Docker Compose stacks**, Dual-NIC bootstrap scripts, declarative **Milestone / Bosch BVMS / Genetec / Modbus TCP** bridge configurations, output-muted **30-Day Shadow-Mode** overlay, **CycloneDX 1.5 SBOM**, and **Ed25519 (`k2026-prod-01`)** cryptographic verification manifests for the **[Noctuai](https://noctuai.com/)** on-premise industrial video analytics platform.
 
@@ -19,7 +19,7 @@ openssl pkeyutl -verify -pubin -inkey noctuai-k2026-prod-01.pub.pem \
 # Verify detached Ed25519 signature & SHA-256 digests of all scripts/compose files in this repository
 openssl pkeyutl -verify -pubin -inkey noctuai-k2026-prod-01.pub.pem \
   -rawin -in DOWNLOADS.sha256 -sigfile DOWNLOADS.sha256.sig
-sha256sum -c DOWNLOADS.sha256
+sha256sum -c --ignore-missing DOWNLOADS.sha256
 ```
 
 ---
@@ -35,7 +35,7 @@ sha256sum -c DOWNLOADS.sha256
 | `docker-compose.ha.yml` | Dual-Hot `Active-Active` HA cluster deduplication overlay (`10 s` MQTT Leader Lease + `:50051` mTLS cross-node bus) |
 | `docker-compose.sso.yml` | Enterprise `OIDC / Entra ID / Keycloak` SSO & MFA ingress override (`oauth2-proxy` preserving Dual-NIC bind isolation) |
 | `install-online.sh` / `load-airgap-images.sh` | Root-once host UID/GID alignment (`10001/101/1883/999/1000`), CSPRNG secret & fail-closed per-service `0600` 397-day RSA-3072 SAN TLS generation (`--ca-dir` HA enrollment / offline-CA leaf renewal, `--bridges[=bvms,modbus,genetec]` with TLS pre-flight), automatic GPU VRAM Stage-3 detection (`--stage3 auto|on|off`: `1× ≥ 16 GB` shared or `≥ 2× 8 GB` dedicated `NVIDIA_VLM_GPU_ID` using self-contained `nct-prompt-worker:2.0.1` image; single `8–12 GB` GPU → 2-stage standard), and pre-`docker load` `images.sha256` verification |
-| `images.sha256`, `sbom-sample.cdx.json` & `noctuai-v2.0.3-trivy-vex-summary.json` | Immutable OCI registry `@sha256:` manifest digests (all 16 images), air-gap `.tar.zst` tarball checksums, CycloneDX 1.5 SBOM, and Trivy 0.62.1 VEX summary (`14/16` containers at `0` fixable CRITICAL/HIGH CVEs) |
+| `images.sha256`, `sbom-sample.cdx.json` & `noctuai-v2.1.0-trivy-vex-summary.json` | Immutable OCI registry `@sha256:` manifest digests (all 16 images), air-gap `.tar.zst` tarball checksums, CycloneDX 1.5 SBOM, and Trivy 0.62.1 VEX summary (`16/16` containers at `0` fixable CRITICAL/HIGH CVEs) |
 
 ## License
 

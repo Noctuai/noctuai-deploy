@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Noctuai On-Premise Stack — Self-Serve Bootstrap (v2.0.3)
+# Noctuai On-Premise Stack — Self-Serve Bootstrap (v2.1.0)
 # Generates local secrets (`POSTGRES_PASSWORD`, `APP_PASSWORD`, `MQTT_SCADA_RO_PASSWORD`, `JWT_SECRET`)
 # Must run with root privileges (`sudo ./install-online.sh`) so Linux host mounts receive
 # exact non-root container UIDs/GIDs (10001 engine/API, 101 nginx, 1883 mosquitto, 999 postgres, 1000 kafka).
@@ -239,7 +239,7 @@ VLM_MODEL_NAME="$(grep -m1 '^NCT_VLM_MODEL_NAME=' ./.env 2>/dev/null | cut -d= -
 WEIGHTS_OK="false"
 WEIGHTS_SOURCE="${VLM_MODELS_DIR}"
 if [[ "$STAGE3_PROFILE" == "prompt-ai" ]]; then
-  # v2.0.3 nct-prompt-worker ships self-contained local Stage-3 weights baked into the signed container image
+  # v2.1.0 nct-prompt-worker ships self-contained local Stage-3 weights baked into the signed container image
   WEIGHTS_OK="true"
   WEIGHTS_SOURCE="bundled inside signed nct-prompt-worker container image"
 elif stage3_weights_present "$VLM_MODELS_DIR" "$VLM_MODEL_NAME"; then

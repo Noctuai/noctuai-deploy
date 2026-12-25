@@ -1,4 +1,4 @@
-# Noctuai On-Premise Production Compose Stack (v2.0.3)
+# Noctuai On-Premise Production Compose Stack (v2.1.0)
 # Hardened for OT / NIS2: explicit non-root UIDs across all runtime containers,
 # no-new-privileges, cap_drop ALL, bounded JSON log rotation (50m x 5),
 # zero docker.sock mount, HTTPS :8443 & MQTT TLS :8883 default (cleartext :8088/:1883 disabled).
@@ -75,7 +75,7 @@ services:
       KAFKA_LOG_RETENTION_MS: ${KAFKA_LOG_RETENTION_MS:-120000}
 
   nct-backend:
-    image: ${NCT_BACKEND_IMAGE:-registry.noctuai.com/nct/nct-standalone-integrator:2.4.2@sha256:efedd5aac328152f397eb8d4cc3870b7df489dd0f12f548c57558ca358616d59}
+    image: ${NCT_BACKEND_IMAGE:-registry.noctuai.com/nct/nct-standalone-integrator:3.0.0@sha256:0c684f20a88fa718b83969c8f192c350e7f8e0d6047f520ceb3ee7596d8a2cde}
     restart: always
     hostname: nct-backend
     user: "10001:10001"
@@ -382,7 +382,7 @@ services:
       - nct_renderer_tmp:/tmp
 
   nct-reporting:
-    image: ${NCT_REPORTING_IMAGE:-registry.noctuai.com/nct-reporting/nct-reporting:1.3.3@sha256:2563f8eed7820c3abd980914146fd535bf4291687756026d1c9f96eab2cc1ce9}
+    image: ${NCT_REPORTING_IMAGE:-registry.noctuai.com/nct-reporting/nct-reporting:2.0.0@sha256:1f8c19f01be89a351780fef1676a7b627ac3d064c35dee51b8960a0bff648d7e}
     restart: always
     hostname: nct-reporting
     user: "10001:10001"

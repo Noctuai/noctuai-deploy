@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Noctuai Air-Gap OT Bundle Loader (v2.0.3)
+# Noctuai Air-Gap OT Bundle Loader (v2.1.0)
 # Verifies immutable SHA-256 digests BEFORE loading container archives and aligns
 # host mount UIDs/GIDs for all 10 non-root containers.
 # Must run with root privileges (`sudo ./offline-images/load-airgap-images.sh`) so Linux host mounts

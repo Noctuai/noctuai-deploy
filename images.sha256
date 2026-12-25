@@ -1,18 +1,18 @@
-# Noctuai Platform v2.0.3 — Pinned Container OCI Manifest Digests & Air-Gap Tarball SHA-256
+# Noctuai Platform v2.1.0 — Pinned Container OCI Manifest Digests & Air-Gap Tarball SHA-256
 # Section 1 lists OCI registry manifest/index digests (`<image>@sha256:<manifest_digest>`) for `.env` immutable pulls.
 # Section 2 lists zstd-compressed `docker save` archive SHA-256 checksums (`offline-images/*.tar.zst`) verified by
 # `sha256sum -c ./images.sha256` inside `load-airgap-images.sh` BEFORE `docker load` (OCI JSON manifest digests and
 # compressed `.tar.zst` tarball checksums are cryptographically distinct artifacts).
 
-# 1. OCI Registry Manifest Digests (v2.0.3 Umbrella Release — 16 images pinned in `.env` `*_IMAGE=<repo>:<tag>@sha256:<digest>`)
+# 1. OCI Registry Manifest Digests (v2.1.0 Umbrella Release — 16 images pinned in `.env` `*_IMAGE=<repo>:<tag>@sha256:<digest>`)
 # registry.noctuai.com/nct/nct-postgres:16.16-1@sha256:cd883f5f6a05e712a5fd72d144166986a7c063e26fb13dee0e83d6b70ea02c28
 # registry.noctuai.com/nct/nct-kafka:4.3.2-1@sha256:0e4a063899adb74335ffb623f68ec52aa9efdb6f370e428a2054c2ee7beef464
 # registry.noctuai.com/nct/nct-mosquitto:1.0.1@sha256:1e8f64f905008a9a953015268bb43a255048b31dcdfcdeeb1f4adbe7a57a794e
-# registry.noctuai.com/nct/nct-standalone-integrator:2.4.2@sha256:efedd5aac328152f397eb8d4cc3870b7df489dd0f12f548c57558ca358616d59
+# registry.noctuai.com/nct/nct-standalone-integrator:3.0.0@sha256:0c684f20a88fa718b83969c8f192c350e7f8e0d6047f520ceb3ee7596d8a2cde
 # registry.noctuai.com/nct/nct-vision-engine:4.0.2@sha256:61facd15acd8e47a022713c6197118258a2de37608f388f469602fcf9826cf7c
 # registry.noctuai.com/nct/nct-renderer:3.2.7@sha256:c4785c3efbb4ff56be28bb49ad8153b90c1db8b2219026239fa408900b085c56
 # registry.noctuai.com/nct/nct-renderer-reporting:3.2.7@sha256:0089a376238f3ad417f40ed5d0229b5eaebdd577e93485f738313cad62da7bc7
-# registry.noctuai.com/nct-reporting/nct-reporting:1.3.3@sha256:2563f8eed7820c3abd980914146fd535bf4291687756026d1c9f96eab2cc1ce9
+# registry.noctuai.com/nct-reporting/nct-reporting:2.0.0@sha256:1f8c19f01be89a351780fef1676a7b627ac3d064c35dee51b8960a0bff648d7e
 # registry.noctuai.com/nct/nct-self-serve-api:4.0.4@sha256:e7b3a70d0985dedc02cc920d5fd62e40f5e8e2cd7bfba14ed6c133ad12347d5f
 # registry.noctuai.com/nct/nct-web-ui:2.0.2@sha256:bc83eeb2abb8193b7eba84374e86f829cd0e1e4ad1e0fab2b0c2a4393d8a1a39
 # registry.noctuai.com/nct/nct-gateway:2.0.1@sha256:933b54c92e604b2d528615ca6e64bd8f2e534931d9ceff1ff147a3dce29d8f64
@@ -22,11 +22,11 @@
 # registry.noctuai.com/nct/nct-prompt-worker:2.0.1@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339
 # registry.noctuai.com/nct/nct-oauth2-proxy:7.15.6-1@sha256:72efc7e9eb3f23c07fa56c697a5e879ce516c915a8f2f12ef36637d7020fcc7e
 
-# 2. Air-Gap Archive Tarball Checksums (`offline-images/*.tar.zst` inside `noctuai-2.0.3-airgap.tar.zst`)
-# Note: The EULA-gated `noctuai-2.0.3-airgap.tar.zst` bundle (`b1f5baa4...` in `/SHA256SUMS.txt`) ships all 4 zstd
+# 2. Air-Gap Archive Tarball Checksums (`offline-images/*.tar.zst` inside `noctuai-2.1.0-airgap.tar.zst`)
+# Note: The EULA-gated `noctuai-2.1.0-airgap.tar.zst` bundle (pinned in `/SHA256SUMS.txt`) ships all 4 zstd
 # archives verified by `sha256sum -c ./images.sha256` before `docker load` (`04-noctuai-v2-local-prompt-worker.tar.zst`
 # corresponds to `nct-prompt-worker:2.0.1` launched only when `--profile prompt-ai` / `NCT_VLM_GATE_ENABLED=true` is set):
 d6d8b8998ed283d76c44ae7f3070ededc215c5b54dae863039e5bfa08177e182  01-noctuai-v2-core-apps.tar.zst
 9ecfc55a67d1695e3642412bbf6a79a1d839f7329af6a45aa06fe0991d1954f1  02-noctuai-v2-vision-engine-cuda.tar.zst
-cb0865bb2bcc0ac86b522410dd64b3acc00d4db405ce944ba365812f5c879f3f  03-noctuai-v2-infra-and-integrator.tar.zst
+309c1eeca1c174fd39f48c8193dffd90cc42ad805ea6d6927d8845d3117ec930  03-noctuai-v2-infra-and-integrator.tar.zst
 6192a89dea410ed8431fbad248c7754e691f9d92dd529e821d56448ccb676057  04-noctuai-v2-local-prompt-worker.tar.zst
