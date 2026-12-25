@@ -11,7 +11,7 @@ services:
       OAUTH2_TRUSTED_PROXY_CIDR: "${OAUTH2_PROXY_INTERNAL_IP:-172.29.40.250}/32"
 
   oauth2-proxy:
-    image: ${NCT_OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048}
+    image: ${NCT_OAUTH2_PROXY_IMAGE:-registry.noctuai.com/nct/nct-oauth2-proxy:7.15.6-1@sha256:72efc7e9eb3f23c07fa56c697a5e879ce516c915a8f2f12ef36637d7020fcc7e}
     restart: always
     hostname: oauth2-proxy
     user: "65532:65532"
