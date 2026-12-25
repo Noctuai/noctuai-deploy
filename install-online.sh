@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Noctuai On-Premise Stack — Self-Serve Bootstrap (v2.0.1)
+# Noctuai On-Premise Stack — Self-Serve Bootstrap (v2.0.2)
 # Generates local secrets (`POSTGRES_PASSWORD`, `APP_PASSWORD`, `MQTT_SCADA_RO_PASSWORD`, `JWT_SECRET`)
 # Must run with root privileges (`sudo ./install-online.sh`) so Linux host mounts receive
 # exact non-root container UIDs/GIDs (10001 engine/API, 101 nginx, 1883 mosquitto, 999 postgres, 1000 kafka).
