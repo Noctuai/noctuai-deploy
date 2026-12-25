@@ -177,7 +177,8 @@ if [[ ! -f ./.env ]]; then
   python3 "$GEN_SCRIPT" --env-file ./.env --certs-dir ./certs --ca-key-dir ./.ca-private ${SHARED_CA_DIR:+--ca-dir "$SHARED_CA_DIR"} ${HOST_SAN:+--san "$HOST_SAN"} ${BIND_IP:+--bind-ip "$BIND_IP"}
   chmod 0600 ./.env
 elif [[ -n "$BIND_IP" ]]; then
-  sed -i "s/^GATEWAY_BIND_IP=.*/GATEWAY_BIND_IP=${BIND_IP}/; s/^MQTT_BIND_IP=.*/MQTT_BIND_IP=${BIND_IP}/; s/^MODBUS_BIND_IP=.*/MODBUS_BIND_IP=${BIND_IP}/" ./.env
+  _esc_bind="$(printf '%s' "$BIND_IP" | sed -e 's/[&|\\]/\\&/g')"
+  sed -i "s|^GATEWAY_BIND_IP=.*|GATEWAY_BIND_IP=${_esc_bind}|; s|^MQTT_BIND_IP=.*|MQTT_BIND_IP=${_esc_bind}|; s|^MODBUS_BIND_IP=.*|MODBUS_BIND_IP=${_esc_bind}|" ./.env
 fi
 
 # Strictly AFTER sha256sum -c ./images.sha256 verified all offline .tar.zst tarballs and `docker load`
@@ -208,8 +209,10 @@ chown -R 1883:1883 ./mosquitto
 #   - 2+ GPUs >= 8 GB class (>= 7500 MiB each, e.g. 2x RTX 3070 Ti) -> dedicated secondary GPU
 upsert_env_var() {
   local file="$1" key="$2" val="$3"
+  local esc_val
+  esc_val="$(printf '%s' "$val" | sed -e 's/[&|\\]/\\&/g')"
   if grep -q "^${key}=" "$file" 2>/dev/null; then
-    sed -i "s|^${key}=.*|${key}=${val}|" "$file"
+    sed -i "s|^${key}=.*|${key}=${esc_val}|" "$file"
   else
     printf '%s=%s\n' "$key" "$val" >> "$file"
   fi
