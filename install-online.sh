@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Noctuai On-Premise Stack — Self-Serve Bootstrap (v2.0.0)
+# Noctuai On-Premise Stack — Self-Serve Bootstrap (v2.0.1)
 # Generates local secrets (`POSTGRES_PASSWORD`, `APP_PASSWORD`, `MQTT_SCADA_RO_PASSWORD`, `JWT_SECRET`)
 # Must run with root privileges (`sudo ./install-online.sh`) so Linux host mounts receive
 # exact non-root container UIDs/GIDs (10001 engine/API, 101 nginx, 1883 mosquitto, 999 postgres, 1000 kafka).
@@ -143,7 +143,8 @@ if [[ ! -f ./.env ]]; then
   python3 "$GEN_SCRIPT" --env-file ./.env --certs-dir ./certs --ca-key-dir ./.ca-private ${SHARED_CA_DIR:+--ca-dir "$SHARED_CA_DIR"} ${HOST_SAN:+--san "$HOST_SAN"} ${BIND_IP:+--bind-ip "$BIND_IP"}
   chmod 0600 ./.env
 elif [[ -n "$BIND_IP" ]]; then
-  sed -i "s/^GATEWAY_BIND_IP=.*/GATEWAY_BIND_IP=${BIND_IP}/; s/^MQTT_BIND_IP=.*/MQTT_BIND_IP=${BIND_IP}/; s/^MODBUS_BIND_IP=.*/MODBUS_BIND_IP=${BIND_IP}/" ./.env
+  _ESC_BIND_IP="$(printf '%s' "$BIND_IP" | sed -e 's/[&/\]/\\&/g')"
+  sed -i "s/^GATEWAY_BIND_IP=.*/GATEWAY_BIND_IP=${_ESC_BIND_IP}/; s/^MQTT_BIND_IP=.*/MQTT_BIND_IP=${_ESC_BIND_IP}/; s/^MODBUS_BIND_IP=.*/MODBUS_BIND_IP=${_ESC_BIND_IP}/" ./.env
 fi
 
 # Align strict non-root per-role 0600 TLS/mTLS key ownership (client.key shared by default among UID 10001 mTLS clients; override per bridge via *_MQTT_CLIENT_KEY)
@@ -165,8 +166,10 @@ chown -R 1883:1883 ./mosquitto
 #   - 2+ GPUs >= 8 GB class (>= 7500 MiB each, e.g. 2x RTX 3070 Ti) -> dedicated secondary GPU
 upsert_env_var() {
   local file="$1" key="$2" val="$3"
+  local esc_val
+  esc_val="$(printf '%s' "$val" | sed -e 's/[&|\\]/\\&/g')"
   if grep -q "^${key}=" "$file" 2>/dev/null; then
-    sed -i "s|^${key}=.*|${key}=${val}|" "$file"
+    sed -i "s|^${key}=.*|${key}=${esc_val}|" "$file"
   else
     printf '%s=%s\n' "$key" "$val" >> "$file"
   fi
@@ -351,6 +354,45 @@ if [[ "$ALLOW_UNPINNED" != "true" && -f ./.env ]]; then
     echo "ERROR: Unpinned container image(s) detected in .env (missing @sha256: digest). Pass --allow-unpinned to override:" >&2
     printf '%s\n' "$UNPINNED_IMGS" >&2
     exit 2
+  fi
+  if [[ "$ALLOW_UNSIGNED" != "true" && -f ./images.sha256 ]]; then
+    python3 - ./.env ./images.sha256 <<'PYEOF'
+import re, sys
+env_path, manifest_path = sys.argv[1], sys.argv[2]
+allowed_digests = {}
+with open(manifest_path, "r", encoding="utf-8") as mf:
+    for line in mf:
+        m = re.search(r'([a-z0-9._/-]+:[A-Za-z0-9._-]+)@(sha256:[0-9a-f]{64})', line)
+        if m:
+            allowed_digests[m.group(1)] = m.group(2)
+if not allowed_digests:
+    print("ERROR: No OCI manifest @sha256 digests parsed from ./images.sha256", file=sys.stderr)
+    sys.exit(2)
+mismatches = []
+with open(env_path, "r", encoding="utf-8") as ef:
+    for raw in ef:
+        line = raw.strip()
+        if not line or line.startswith("#") or "_IMAGE=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        if not key.endswith("_IMAGE"):
+            continue
+        val = val.strip().strip('"').strip("'")
+        if "@sha256:" not in val:
+            continue
+        ref, digest = val.split("@", 1)
+        expected = allowed_digests.get(ref)
+        if expected and digest != expected:
+            mismatches.append(f"{key}: .env digest {digest} != signed manifest {expected} ({ref})")
+        elif expected is None and digest not in allowed_digests.values():
+            mismatches.append(f"{key}: unknown image/digest not listed in signed ./images.sha256 ({val})")
+if mismatches:
+    print("ERROR: .env image digest(s) do not match signed ./images.sha256 (pass --allow-unpinned for custom mirrors):", file=sys.stderr)
+    for msg in mismatches:
+        print("  " + msg, file=sys.stderr)
+    sys.exit(2)
+print(f"Verified .env *_IMAGE @sha256 digests against signed ./images.sha256 ({len(allowed_digests)} entries).")
+PYEOF
   fi
 fi
 

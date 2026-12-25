@@ -6,7 +6,7 @@
   "dbUpdatedAt": "2026-12-24T19:11:03.116326841Z",
   "javaDbUpdatedAt": "2026-12-24T00:59:14.328681474Z",
   "previousReleaseFixableCriticalHigh": 1393,
-  "disclosurePolicy": "Verified CycloneDX 1.5 transitive dependencies and exact Trivy 0.62.1 severity totals for v2.0.1 base-image refresh (down -78.7% fixable CRIT/HIGH vs v2.0.0). Full per-CVE JSONs and OpenVEX tickets under Mutual NDA via security@noctuai.com.",
+  "disclosurePolicy": "Verified CycloneDX 1.5 transitive dependencies and exact Trivy 0.62.1 severity totals for v2.0.1 base-image refresh (down -78.5% fixable CRIT/HIGH vs v2.0.0: 1393 -> 299). Full per-CVE JSONs and OpenVEX tickets under Mutual NDA via security@noctuai.com.",
   "totalsAcross16Images": {
     "imageComponentObservations": 3132,
     "uniqueTransitiveComponents": 1799,
@@ -108,7 +108,7 @@
     },
     {
       "service": "nct-prompt-worker",
-      "tag": "4.0.0",
+      "tag": "2.0.0",
       "transitiveComponents": 170,
       "severityCounts": {
         "CRITICAL": 0,

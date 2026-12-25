@@ -1,4 +1,4 @@
-# Noctuai On-Premise Production Compose Stack (v2.0.0)
+# Noctuai On-Premise Production Compose Stack (v2.0.1)
 # Hardened for OT / NIS2: explicit non-root UIDs across all runtime containers,
 # no-new-privileges, cap_drop ALL, bounded JSON log rotation (50m x 5),
 # zero docker.sock mount, HTTPS :8443 & MQTT TLS :8883 default (cleartext :8088/:1883 disabled).
