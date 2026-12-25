@@ -12,7 +12,7 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: ${NCT_POSTGRES_IMAGE:-postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef}
+    image: ${NCT_POSTGRES_IMAGE:-postgres:16.16-alpine3.24@sha256:42914b05f8e415ea80eb523e0e969468b03c9275dbe9de3fe7d465d2b0f3b7c9}
     restart: always
     hostname: postgresql
     user: "999:999"
@@ -57,7 +57,7 @@ services:
       - nct_mosquitto_tmp:/tmp
 
   kafka:
-    image: ${NCT_KAFKA_IMAGE:-apache/kafka:4.0.0@sha256:3f7b939115cd4872e9cee9369d80bd69712fde55f9902f46d793f64848dedc75}
+    image: ${NCT_KAFKA_IMAGE:-apache/kafka:4.3.2@sha256:852a0d49fc4e656b022e7f23785411802c9a088c78a7c5e39f33969de9c227a7}
     restart: always
     hostname: kafka
     user: "1000:1000"
@@ -363,7 +363,7 @@ services:
       - nct_vision_gpu3_logs:/var/log/noctuai
 
   nct-renderer:
-    image: ${NCT_RENDERER_IMAGE:-registry.noctuai.com/nct/nct-renderer:3.2.5@sha256:23a9b2f9daa1e3d76bd17f0217bac5b6ea7444c20a7b6f4ae781ed9518a60aed}
+    image: ${NCT_RENDERER_IMAGE:-registry.noctuai.com/nct/nct-renderer:3.2.6@sha256:a14098b090fb0cba5828387f6fe9bf655680e027e0613db922408405d6e1bb35}
     restart: always
     hostname: nct-renderer
     user: "10001:10001"
@@ -405,7 +405,7 @@ services:
 
   nct-self-serve-api:
     # 100% local on-LAN service: offline license hot-reload, RetentionGuard, OpenAPI 3.1, MCP & PDF exports (0 internet calls)
-    image: ${NCT_SELF_SERVE_IMAGE:-registry.noctuai.com/nct/nct-self-serve-api:4.0.2@sha256:3864a568fa64bdd0b315ca32bea2abf4ea6902e0ece08b98b3b297e96cdde1ff}
+    image: ${NCT_SELF_SERVE_IMAGE:-registry.noctuai.com/nct/nct-self-serve-api:4.0.3@sha256:b3d747d2a1c1663a99ea4b2421b2dcf9f3c7c449b362dc12728b293606911260}
     restart: always
     hostname: nct-self-serve-api
     user: "10001:10001"
@@ -428,7 +428,7 @@ services:
       - nct_api_tmp:/tmp
 
   nct-frontend:
-    image: ${NCT_FRONTEND_IMAGE:-registry.noctuai.com/nct/nct-web-ui:2.0.1@sha256:d95e2def404f242e6618841b57be047cd3d3da9f96eecc0d31e7f54bf0d0fb67}
+    image: ${NCT_FRONTEND_IMAGE:-registry.noctuai.com/nct/nct-web-ui:2.0.2@sha256:bc83eeb2abb8193b7eba84374e86f829cd0e1e4ad1e0fab2b0c2a4393d8a1a39}
     restart: always
     hostname: nct-frontend
     user: "10001:10001"
@@ -443,7 +443,7 @@ services:
       - nct_frontend_tmp:/tmp
 
   nct-gateway:
-    image: ${NCT_GATEWAY_IMAGE:-registry.noctuai.com/nct/nct-gateway:2.0.0@sha256:2b3276b0136877311dd05406397d99d92fae75a61fa9f4abfe1c58286ea00a5e}
+    image: ${NCT_GATEWAY_IMAGE:-registry.noctuai.com/nct/nct-gateway:2.0.1@sha256:933b54c92e604b2d528615ca6e64bd8f2e534931d9ceff1ff147a3dce29d8f64}
     restart: always
     hostname: nct-gateway
     user: "101:101"
