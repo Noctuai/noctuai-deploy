@@ -160,9 +160,9 @@ chown -R 1000:1000 ./kafka_data
 chown -R 1883:1883 ./mosquitto
 
 # --- Stage-3 Contextual AI Auto-Detection (--stage3 auto|on|off) ---
-# Keeps 2-stage standard mode (0 GB extra VRAM) on single 8 GB GPUs or when weights are absent.
-# Automatically enables one shared local Stage-3 service on:
-#   - 1x GPU >= 16 GB class (>= 15000 MiB, e.g. T4/L4/A4000/A4500) -> same GPU
+# Keeps 2-stage standard mode (0 GB extra VRAM) on single 8-12 GB GPUs (e.g. RTX 4060 / 3070 Ti / A2000 12 GB).
+# Automatically enables one shared local Stage-3 service (`nct-prompt-worker`, self-contained weights baked into image) on:
+#   - 1x GPU >= 16 GB class (>= 15000 MiB, e.g. T4/L4/A4000/A4500/L40S) -> same GPU
 #   - 2+ GPUs >= 8 GB class (>= 7500 MiB each, e.g. 2x RTX 3070 Ti) -> dedicated secondary GPU
 upsert_env_var() {
   local file="$1" key="$2" val="$3"
@@ -237,7 +237,15 @@ VLM_MODELS_DIR="${VLM_MODELS_DIR:-./models}"
 VLM_MODEL_NAME="$(grep -m1 '^NCT_VLM_MODEL_NAME=' ./.env 2>/dev/null | cut -d= -f2- || true)"
 
 WEIGHTS_OK="false"
-stage3_weights_present "$VLM_MODELS_DIR" "$VLM_MODEL_NAME" && WEIGHTS_OK="true"
+WEIGHTS_SOURCE="${VLM_MODELS_DIR}"
+if [[ "$STAGE3_PROFILE" == "prompt-ai" ]]; then
+  # v2.0.3 nct-prompt-worker ships self-contained local Stage-3 weights baked into the signed container image
+  WEIGHTS_OK="true"
+  WEIGHTS_SOURCE="bundled inside signed nct-prompt-worker container image"
+elif stage3_weights_present "$VLM_MODELS_DIR" "$VLM_MODEL_NAME"; then
+  WEIGHTS_OK="true"
+  WEIGHTS_SOURCE="host directory ${VLM_MODELS_DIR}"
+fi
 
 GPU_COUNT=0
 GPU_16G_IDX=""
@@ -299,7 +307,7 @@ else
     echo "Stage-3 AI auto-check: ${GPU_REASON}, but no Stage-3 weights found in ${VLM_MODELS_DIR} -> 2-stage standard mode."
   else
     STAGE3_ENABLED="true"
-    echo "Stage-3 AI auto-check: ${GPU_REASON} with local weights in ${VLM_MODELS_DIR} -> enabling profile '${STAGE3_PROFILE}'."
+    echo "Stage-3 AI auto-check: ${GPU_REASON} (weights ${WEIGHTS_SOURCE}) -> enabling profile '${STAGE3_PROFILE}'."
   fi
 fi
 

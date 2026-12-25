@@ -8,6 +8,13 @@
 #   Core HA Node A: NCT_NODE_ID=node-a NCT_CLUSTER_ROLE=primary NCT_PEER_CLUSTER_BUS_URL=grpcs://<NODE_B_NIC2_IP>:50051 docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
 #   Core HA Node B: NCT_NODE_ID=node-b NCT_CLUSTER_ROLE=secondary NCT_PEER_MQTT_URL=ssl://<NODE_A_NIC2_IP>:8883 NCT_PEER_CLUSTER_BUS_URL=grpcs://<NODE_A_NIC2_IP>:50051 docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
 #   With bridges:   docker compose -f docker-compose.yml -f docker-compose.bridges.yml -f docker-compose.ha.yml --profile modbus up -d
+#
+# Split-Brain & Arbitration Behavior (2-Node NIC 2 Link Partition):
+#   By design (safety-first continuity over silent blindness), if the inter-node NIC 2 link breaks while both nodes remain healthy,
+#   the secondary node assumes leadership after `NCT_LEADER_LEASE_TTL_S` (10 s) so fire/smoke alerts never stall. Milestone XProtect
+#   deduplicates paired alarms via `NCT_MILESTONE_DEDUP_KEY` (`externalStreamId:analytic:dedupKey`); for strict single-writer Modbus/BVMS
+#   arbitration under network partitions, either poll both nodes with deterministic primary-first PLC Master failover (`NCT_MODBUS_STANDBY_WATCHDOG_ZERO=true`)
+#   or place a lightweight 3rd-node MQTT broker / `keepalived` VRRP VIP with uplink health check in the SCADA subnet.
 
 services:
   nct-backend:

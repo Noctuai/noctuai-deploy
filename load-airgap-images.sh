@@ -137,7 +137,7 @@ elif [[ "$ALLOW_UNSIGNED" == "true" ]]; then
 else
   echo "ERROR: Detached Ed25519 signature ($SIG_FILE) or release pubkey ($PUBKEY_FILE) missing." >&2
   echo "Refusing to load unverified air-gap container archives. Download the signed release files from" >&2
-  echo "https://github.com/Noctuai/noctuai-deploy or pass --allow-unsigned explicitly (legacy unsigned bundles only)." >&2
+  echo "https://noctuai.com/downloads/ or https://github.com/Noctuai/noctuai-deploy, or pass --allow-unsigned explicitly (legacy unsigned bundles only)." >&2
   exit 2
 fi
 sha256sum -c ./images.sha256
@@ -203,9 +203,9 @@ chown -R 1000:1000 ./kafka_data
 chown -R 1883:1883 ./mosquitto
 
 # --- Stage-3 Contextual AI Auto-Detection (--stage3 auto|on|off) ---
-# Keeps 2-stage standard mode (0 GB extra VRAM) on single 8 GB GPUs or when weights are absent.
-# Automatically enables one shared local Stage-3 service on:
-#   - 1x GPU >= 16 GB class (>= 15000 MiB, e.g. T4/L4/A4000/A4500) -> same GPU
+# Keeps 2-stage standard mode (0 GB extra VRAM) on single 8-12 GB GPUs or when the Stage-3 image/weights are absent.
+# Automatically enables one shared local Stage-3 service (`nct-prompt-worker`, loaded from 04-noctuai-v2-local-prompt-worker.tar.zst) on:
+#   - 1x GPU >= 16 GB class (>= 15000 MiB, e.g. T4/L4/A4000/A4500/L40S) -> same GPU
 #   - 2+ GPUs >= 8 GB class (>= 7500 MiB each, e.g. 2x RTX 3070 Ti) -> dedicated secondary GPU
 upsert_env_var() {
   local file="$1" key="$2" val="$3"
@@ -279,8 +279,23 @@ VLM_MODELS_DIR="$(grep -m1 '^NCT_VLM_MODELS_DIR=' ./.env 2>/dev/null | cut -d= -
 VLM_MODELS_DIR="${VLM_MODELS_DIR:-./models}"
 VLM_MODEL_NAME="$(grep -m1 '^NCT_VLM_MODEL_NAME=' ./.env 2>/dev/null | cut -d= -f2- || true)"
 
+PROMPT_WORKER_IMG="$(grep -m1 '^NCT_PROMPT_WORKER_IMAGE=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || true)"
+PROMPT_WORKER_IMG="${PROMPT_WORKER_IMG:-registry.noctuai.com/nct/nct-prompt-worker:2.0.1}"
+
 WEIGHTS_OK="false"
-stage3_weights_present "$VLM_MODELS_DIR" "$VLM_MODEL_NAME" && WEIGHTS_OK="true"
+WEIGHTS_SOURCE="${VLM_MODELS_DIR}"
+if [[ "$STAGE3_PROFILE" == "prompt-ai" ]]; then
+  if docker image inspect "$PROMPT_WORKER_IMG" >/dev/null 2>&1; then
+    WEIGHTS_OK="true"
+    WEIGHTS_SOURCE="bundled inside loaded image ${PROMPT_WORKER_IMG}"
+  elif stage3_weights_present "$VLM_MODELS_DIR" "$VLM_MODEL_NAME"; then
+    WEIGHTS_OK="true"
+    WEIGHTS_SOURCE="host directory ${VLM_MODELS_DIR}"
+  fi
+elif stage3_weights_present "$VLM_MODELS_DIR" "$VLM_MODEL_NAME"; then
+  WEIGHTS_OK="true"
+  WEIGHTS_SOURCE="host directory ${VLM_MODELS_DIR}"
+fi
 
 GPU_COUNT=0
 GPU_16G_IDX=""
@@ -339,10 +354,10 @@ else
   elif [[ "$GPU_SUITABLE" != "true" ]]; then
     echo "Stage-3 AI auto-check: ${GPU_REASON} -> 2-stage standard mode (0 GB extra VRAM)."
   elif [[ "$WEIGHTS_OK" != "true" ]]; then
-    echo "Stage-3 AI auto-check: ${GPU_REASON}, but no Stage-3 weights found in ${VLM_MODELS_DIR} -> 2-stage standard mode."
+    echo "Stage-3 AI auto-check: ${GPU_REASON}, but Stage-3 image (${PROMPT_WORKER_IMG}) / weights not found -> 2-stage standard mode."
   else
     STAGE3_ENABLED="true"
-    echo "Stage-3 AI auto-check: ${GPU_REASON} with local weights in ${VLM_MODELS_DIR} -> enabling profile '${STAGE3_PROFILE}'."
+    echo "Stage-3 AI auto-check: ${GPU_REASON} (weights ${WEIGHTS_SOURCE}) -> enabling profile '${STAGE3_PROFILE}'."
   fi
 fi
 
@@ -356,6 +371,24 @@ else
   update_compose_profile ./.env "$STAGE3_PROFILE" "remove"
 fi
 chmod 0600 ./.env
+
+# Bridge TLS trust-certificate pre-flight check when optional VMS bridges are enabled
+if [[ -n "$BRIDGE_PROFILES" ]]; then
+  if [[ "$BRIDGE_PROFILES" == *bvms* || "$BRIDGE_PROFILES" == *all-bridges* ]]; then
+    BVMS_CERT_HOST="$(grep -m1 '^BVMS_TLS_TRUST_CERT_HOST=' ./.env 2>/dev/null | cut -d= -f2- || echo './certs/bvms-server.crt')"
+    if [[ ! -f "$BVMS_CERT_HOST" ]]; then
+      echo "ERROR: Missing Bosch BVMS server trust certificate: ${BVMS_CERT_HOST} (required for --bridges bvms)." >&2
+      exit 2
+    fi
+  fi
+  if [[ "$BRIDGE_PROFILES" == *genetec* || "$BRIDGE_PROFILES" == *all-bridges* ]]; then
+    GENETEC_CERT_HOST="$(grep -m1 '^GENETEC_TLS_CA_CERT_HOST=' ./.env 2>/dev/null | cut -d= -f2- || echo './certs/genetec-server.crt')"
+    if [[ ! -f "$GENETEC_CERT_HOST" ]]; then
+      echo "ERROR: Missing Genetec WebSDK server CA certificate: ${GENETEC_CERT_HOST} (required for --bridges genetec)." >&2
+      exit 2
+    fi
+  fi
+fi
 
 if [[ ! -s ./mosquitto/config/passwd ]] && grep -q '^APP_PASSWORD=' ./.env; then
   # Pipe both integrator and scada_ro passwords over stdin so secrets stay out of /proc/cmdline

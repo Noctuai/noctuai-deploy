@@ -128,9 +128,14 @@ def generate_local_tls(
         src_ca_key = shared_ca_dir / "ca.key"
         if not (src_ca_crt.is_file() and src_ca_key.is_file()):
             raise FileNotFoundError(
-                f"--ca-dir must contain both ca.crt and ca.key for Active-Active HA shared-CA enrollment: {shared_ca_dir}"
+                f"--ca-dir must contain both ca.crt and ca.key for shared-CA enrollment or offline-CA leaf renewal: {shared_ca_dir}"
             )
         ca_crt = certs_dir / "ca.crt"
+        if renew_leaves and ca_crt.exists() and ca_crt.read_bytes() != src_ca_crt.read_bytes():
+            raise RuntimeError(
+                f"Refusing --renew-leaf-certs: {src_ca_crt} does not match existing {ca_crt}. "
+                "Supply the exact Root CA pair that signed the deployed trust store."
+            )
         if not (ca_crt.exists() and ca_crt.samefile(src_ca_crt)):
             shutil.copy2(src_ca_crt, ca_crt)
             os.chmod(ca_crt, 0o644)
@@ -145,7 +150,29 @@ def generate_local_tls(
     if not shutil.which("openssl"):
         raise RuntimeError("openssl binary is required on the host to generate local TLS certs.")
 
-    if not (ca_crt.exists() and ca_key.exists()):
+    leaf_names = ("gateway", "mqtt", "cluster", "client", "sso")
+    needs_signing = renew_leaves or any(
+        not ((certs_dir / f"{name}.crt").exists() and (certs_dir / f"{name}.key").exists())
+        for name in leaf_names
+    )
+
+    if ca_crt.exists() and not ca_key.exists():
+        if not needs_signing:
+            return
+        raise RuntimeError(
+            f"Existing Root CA certificate found at {ca_crt}, but private key {ca_key} is missing "
+            "(likely moved offline per the post-install security notice). Refusing to overwrite ca.crt "
+            "because regenerating the Root CA would break existing VMS/SCADA/HA trust stores. "
+            f"Temporarily mount your offline CA key and pass --ca-dir <MOUNTED_CA_DIR> (or restore ca.key into {ca_key.parent}), "
+            f"or install corporate PKI leaf certificates directly into {certs_dir}."
+        )
+    if ca_key.exists() and not ca_crt.exists():
+        raise RuntimeError(
+            f"Existing Root CA private key found at {ca_key}, but certificate {ca_crt} is missing. "
+            "Refusing to overwrite ca.key silently; restore matching ca.crt or remove both files explicitly before bootstrapping a new CA."
+        )
+
+    if not ca_crt.exists() and not ca_key.exists():
         subprocess.run(
             [
                 "openssl", "req", "-x509", "-newkey", "rsa:4096", "-sha256", "-days", "3650",
@@ -164,7 +191,8 @@ def generate_local_tls(
             f"[SECURITY NOTICE] Generated local Root CA key at {ca_key}. "
             "After enrolling any HA peer node (--ca-dir) and verifying TLS leaf certs, "
             "move ca.key to offline encrypted storage (or supply corporate PKI via --ca-dir) "
-            "before trusting ca.crt in operator Windows Root stores."
+            "before trusting ca.crt in operator Windows Root stores. "
+            "Future --renew-leaf-certs runs will fail closed while ca.key is offline until mounted via --ca-dir."
         )
 
     hostname = socket.gethostname() or "noctuai-appliance"
