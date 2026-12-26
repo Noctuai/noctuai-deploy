@@ -149,8 +149,8 @@ services:
       nct-backend:
         condition: service_started
     environment:
-      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
-      NVIDIA_GPU_ID: "${NVIDIA_GPU_ID:-0}"
+      # Inside the isolated container, the single reserved GPU (device_ids below) is always mapped as cuda:0
+      NVIDIA_GPU_ID: "0"
       ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
       ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
@@ -197,8 +197,7 @@ services:
     shm_size: "256m"
     logging: *default-logging
     environment:
-      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
-      # Inside the isolated container, the single reserved GPU is always mapped as cuda:0
+      # Inside the isolated container, the single reserved GPU (device_ids below) is always mapped as cuda:0
       NVIDIA_GPU_ID: "0"
       NCT_VLM_TIMEOUT_MS: "${NCT_VLM_TIMEOUT_MS:-1500}"
     deploy:
@@ -230,8 +229,8 @@ services:
       nct-backend:
         condition: service_started
     environment:
-      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
-      NVIDIA_GPU_ID: "1"
+      # Inside the isolated container, host GPU 1 reserved via device_ids:["1"] is mapped as cuda:0
+      NVIDIA_GPU_ID: "0"
       ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
       ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
@@ -281,8 +280,8 @@ services:
       nct-backend:
         condition: service_started
     environment:
-      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
-      NVIDIA_GPU_ID: "2"
+      # Inside the isolated container, host GPU 2 reserved via device_ids:["2"] is mapped as cuda:0
+      NVIDIA_GPU_ID: "0"
       ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
       ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
@@ -331,8 +330,8 @@ services:
       nct-backend:
         condition: service_started
     environment:
-      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
-      NVIDIA_GPU_ID: "3"
+      # Inside the isolated container, host GPU 3 reserved via device_ids:["3"] is mapped as cuda:0
+      NVIDIA_GPU_ID: "0"
       ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
       ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
