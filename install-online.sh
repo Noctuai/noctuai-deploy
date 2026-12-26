@@ -40,15 +40,6 @@ if [[ "${1:-}" == "--print-firewall-rules" ]]; then
   exit 0
 fi
 
-if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
-  echo "Run with root privileges (e.g. sudo ./install-online.sh) so host mounts receive non-root container UIDs (10001/101/1883/999/1000)." >&2
-  exit 1
-fi
-
-for req in docker python3 openssl; do
-  command -v "$req" >/dev/null 2>&1 || { echo "Missing required host tool: $req" >&2; exit 1; }
-done
-
 validate_ipv4() {
   local ip="$1" oct
   [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
@@ -60,6 +51,7 @@ validate_ipv4() {
 }
 
 LICENSE_SRC=""
+LICENSE_STDIN="false"
 HOST_SAN="${NCT_HOST_SAN:-}"
 BIND_IP=""
 BRIDGE_PROFILES=""
@@ -72,6 +64,7 @@ HA_SECRET_FILE=""
 PARTNER_MANAGED="false"
 PARTNER_CONTACT=""
 PRINT_FIREWALL_RULES="false"
+DRY_RUN="false"
 ALLOW_UNPINNED="false"
 ALLOW_UNSIGNED="false"
 USE_SECRETS_FILES="false"
@@ -87,8 +80,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --license-stdin)
-      mkdir -p ./self-serve
-      cat > ./self-serve/license.key
+      LICENSE_STDIN="true"
       shift 1
       ;;
     --san)
@@ -144,6 +136,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --print-firewall-rules)
       PRINT_FIREWALL_RULES="true"
+      shift 1
+      ;;
+    --dry-run)
+      DRY_RUN="true"
       shift 1
       ;;
     --stage3=*)
@@ -206,7 +202,7 @@ while [[ $# -gt 0 ]]; do
       shift 1
       ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --sso, --tunnel, --secrets-files, --multicast, --allow-unpinned, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --dry-run, --sso, --tunnel, --secrets-files, --multicast, --allow-unpinned, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
@@ -215,6 +211,38 @@ done
 if [[ "$PRINT_FIREWALL_RULES" == "true" ]]; then
   print_firewall_rules
   exit 0
+fi
+
+if [[ "$DRY_RUN" == "true" ]]; then
+  _SELINUX_STATE="$(getenforce 2>/dev/null || echo 'Disabled/NotPresent')"
+  cat <<DRYEOF
+# Noctuai On-Premise Installer — Change Advisory Board (CAB) Dry-Run Plan (0 files modified)
+Mode:             Online OCI Pull (registry.noctuai.com @sha256-pinned)
+Bind IP (NIC 2):  ${BIND_IP:-127.0.0.1 (default loopback)}
+Stage-3 Mode:     ${STAGE3_MODE_CLI:-off (default 2-stage 0 C / 0 H)}
+Tunnel Profile:   ${ENABLE_TUNNEL} | Active-Active HA: ${ENABLE_HA} (${HA_ROLE:-standalone} ${HA_NODE_ID:-node-a})
+OIDC SSO (:443):  ${ENABLE_SSO} | File-Backed 0400 Secrets: ${USE_SECRETS_FILES} | Multicast NIC 1: ${ENABLE_MULTICAST}
+Partner Managed:  ${PARTNER_MANAGED} ${PARTNER_CONTACT:+(${PARTNER_CONTACT})}
+Bridges Enabled:  ${BRIDGE_PROFILES:-none}
+Host SELinux:     ${_SELINUX_STATE} (auto-applies chcon -Rt container_file_t when Enforcing)
+Planned Mounts:   ./self-serve ./models ./vpa-data (10001:10001), ./certs (101/1883/10001/65532 0600),
+                  ./nct-pgdata (999:999), ./kafka_data (1000:1000), ./mosquitto (1883:1883), ./.ca-private (0700)
+DRYEOF
+  exit 0
+fi
+
+if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+  echo "Run with root privileges (e.g. sudo ./install-online.sh) so host mounts receive non-root container UIDs (10001/101/1883/999/1000/65532)." >&2
+  exit 1
+fi
+
+for req in docker python3 openssl; do
+  command -v "$req" >/dev/null 2>&1 || { echo "Missing required host tool: $req" >&2; exit 1; }
+done
+
+if [[ "$LICENSE_STDIN" == "true" ]]; then
+  mkdir -p ./self-serve
+  cat > ./self-serve/license.key
 fi
 
 COMPOSE_BRIDGE_ARGS=(-f docker-compose.yml)
@@ -342,6 +370,13 @@ if [[ -d ./secrets ]]; then
   for _sso_sec in oidc_client_secret oauth2_cookie_secret; do
     [[ -f "./secrets/${_sso_sec}" ]] && chown 65532:65532 "./secrets/${_sso_sec}" && chmod 0400 "./secrets/${_sso_sec}"
   done
+fi
+if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce 2>/dev/null || true)" == "Enforcing" ]]; then
+  if command -v chcon >/dev/null 2>&1; then
+    for _sel_d in ./self-serve ./certs ./models ./models-v4 ./vpa-data ./mosquitto ./nct-pgdata ./kafka_data ./secrets; do
+      [[ -e "$_sel_d" ]] && chcon -Rt container_file_t "$_sel_d" 2>/dev/null || true
+    done
+  fi
 fi
 
 # --- Stage-3 Contextual AI & Tunnel Profile Sizing (--stage3 off|on|auto, --tunnel) ---

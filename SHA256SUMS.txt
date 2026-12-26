@@ -1,3 +1,3 @@
-37ba112f1e26e6421b2cf68d743e89df87bf3d4fe4d345b12c1c54c06a1f09ab  noctuai-2.2.0-online.tar.gz
-9ca3aba18a79afd4d9ec38536ebe8565be09e16c4b3bfb7019f0e35860fc485d  noctuai-2.2.0-airgap.tar.zst
-4e14a6cd40e19e2796d2f7e8401bda939afaf9911bfb3cedd4cc69707078495c  noctuai-2.2.0-trial-online.tar.gz
+ff0d2550651e5e3676e8ac9afc18443c5982612599351f38bb91ef66b5512726  noctuai-2.2.0-online.tar.gz
+3748f78d415862356609dae9e2fd090ca2b6f28822d8e48f17f89aadb6f4ac2a  noctuai-2.2.0-airgap.tar.zst
+a10d8b835ba3a722eb612fc8356afd14e86dceedb107a69dfdc510a096b6c889  noctuai-2.2.0-trial-online.tar.gz
