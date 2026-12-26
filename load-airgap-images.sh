@@ -7,6 +7,22 @@
 set -euo pipefail
 umask 027
 
+if [[ "${1:-}" == "--print-firewall-rules" ]]; then
+  cat <<'FWEOF'
+# Noctuai Air-Gap Dual-NIC OT Egress Lockdown (`DOCKER-USER` iptables reference)
+# Replace <NIC1_CAM>, <NIC2_OT>, <PLC_MASTER_IP>, and <NCT_INTERNAL_SUBNET> (default 172.29.40.0/24):
+iptables -I DOCKER-USER -s 172.29.40.0/24 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC1_CAM> -p tcp --dport 554 -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC1_CAM> -d 224.0.0.0/4 -p udp -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC2_OT> -p tcp -m multiport --dports 4840,4590,5322,8883,9090,50051 -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC2_OT> -p tcp --dport 502 -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -j DROP
+# If using --bridges=modbus-server (:1502/:502), restrict inbound PLC Master source IP on NIC 2:
+iptables -I DOCKER-USER -i <NIC2_OT> -p tcp --dport 1502 ! -s <PLC_MASTER_IP> -j DROP
+FWEOF
+  exit 0
+fi
+
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   echo "Run with root privileges (e.g. sudo ./offline-images/load-airgap-images.sh) so host mounts receive non-root container UIDs." >&2
   exit 1
@@ -40,6 +56,11 @@ BIND_IP=""
 BRIDGE_PROFILES=""
 SHARED_CA_DIR=""
 STAGE3_MODE_CLI=""
+HA_NODE_ID=""
+HA_ROLE=""
+HA_PEER_IP=""
+HA_SECRET_FILE=""
+PRINT_FIREWALL_RULES="false"
 ALLOW_UNSIGNED="false"
 USE_SECRETS_FILES="false"
 ENABLE_MULTICAST="false"
@@ -75,6 +96,31 @@ while [[ $# -gt 0 ]]; do
       SHARED_CA_DIR="$2"
       [[ "$SHARED_CA_DIR" != /* ]] && SHARED_CA_DIR="${CALLER_PWD}/${SHARED_CA_DIR}"
       shift 2
+      ;;
+    --node-id)
+      [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--node-id requires a node identifier (e.g. node-b)" >&2; exit 2; }
+      HA_NODE_ID="$2"
+      shift 2
+      ;;
+    --role)
+      [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--role requires primary or secondary" >&2; exit 2; }
+      case "$2" in primary|secondary) HA_ROLE="$2" ;; *) echo "Unsupported --role value: $2 (valid: primary, secondary)" >&2; exit 2 ;; esac
+      shift 2
+      ;;
+    --peer-ip)
+      [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--peer-ip requires peer NIC-2 IPv4 or hostname" >&2; exit 2; }
+      HA_PEER_IP="$2"
+      shift 2
+      ;;
+    --ha-secret-file)
+      [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--ha-secret-file requires a path to the shared ha_mqtt_password file" >&2; exit 2; }
+      HA_SECRET_FILE="$2"
+      [[ "$HA_SECRET_FILE" != /* ]] && HA_SECRET_FILE="${CALLER_PWD}/${HA_SECRET_FILE}"
+      shift 2
+      ;;
+    --print-firewall-rules)
+      PRINT_FIREWALL_RULES="true"
+      shift 1
       ;;
     --stage3=*)
       STAGE3_MODE_CLI="${1#--stage3=}"
@@ -132,11 +178,26 @@ while [[ $# -gt 0 ]]; do
       shift 1
       ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --sso, --tunnel, --secrets-files, --multicast, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --print-firewall-rules, --sso, --tunnel, --secrets-files, --multicast, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
 done
+
+if [[ "$PRINT_FIREWALL_RULES" == "true" ]]; then
+  cat <<'FWEOF'
+# Noctuai Air-Gap Dual-NIC OT Egress Lockdown (`DOCKER-USER` iptables reference)
+iptables -I DOCKER-USER -s 172.29.40.0/24 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC1_CAM> -p tcp --dport 554 -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC1_CAM> -d 224.0.0.0/4 -p udp -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC2_OT> -p tcp -m multiport --dports 4840,4590,5322,8883,9090,50051 -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC2_OT> -p tcp --dport 502 -j ACCEPT
+iptables -A DOCKER-USER -s 172.29.40.0/24 -j DROP
+# If using --bridges=modbus-server (:1502/:502), restrict inbound PLC Master source IP on NIC 2:
+iptables -I DOCKER-USER -i <NIC2_OT> -p tcp --dport 1502 ! -s <PLC_MASTER_IP> -j DROP
+FWEOF
+  exit 0
+fi
 
 COMPOSE_BRIDGE_ARGS=(-f docker-compose.yml)
 if [[ -n "$BRIDGE_PROFILES" ]]; then
@@ -209,9 +270,44 @@ if [[ ! -f ./.env ]]; then
   cp ./.env.template ./.env
   python3 "$GEN_SCRIPT" --env-file ./.env --certs-dir ./certs --ca-key-dir ./.ca-private "${SECRETS_GEN_ARGS[@]}" ${SHARED_CA_DIR:+--ca-dir "$SHARED_CA_DIR"} ${HOST_SAN:+--san "$HOST_SAN"} ${BIND_IP:+--bind-ip "$BIND_IP"}
   chmod 0600 ./.env
-elif [[ -n "$BIND_IP" ]]; then
-  _esc_bind="$(printf '%s' "$BIND_IP" | sed -e 's/[&|\\]/\\&/g')"
-  sed -i "s|^GATEWAY_BIND_IP=.*|GATEWAY_BIND_IP=${_esc_bind}|; s|^MQTT_BIND_IP=.*|MQTT_BIND_IP=${_esc_bind}|; s|^MODBUS_BIND_IP=.*|MODBUS_BIND_IP=${_esc_bind}|" ./.env
+else
+  if [[ -n "$BIND_IP" ]]; then
+    _esc_bind="$(printf '%s' "$BIND_IP" | sed -e 's/[&|\\]/\\&/g')"
+    sed -i "s|^GATEWAY_BIND_IP=.*|GATEWAY_BIND_IP=${_esc_bind}|; s|^MQTT_BIND_IP=.*|MQTT_BIND_IP=${_esc_bind}|; s|^MODBUS_BIND_IP=.*|MODBUS_BIND_IP=${_esc_bind}|" ./.env
+  fi
+  if [[ "$USE_SECRETS_FILES" == "true" ]]; then
+    python3 "$GEN_SCRIPT" --env-file ./.env --certs-dir ./certs --ca-key-dir ./.ca-private --secrets-dir ./secrets --scrub-env-secrets ${SHARED_CA_DIR:+--ca-dir "$SHARED_CA_DIR"} ${HOST_SAN:+--san "$HOST_SAN"} ${BIND_IP:+--bind-ip "$BIND_IP"}
+    chmod 0600 ./.env
+  fi
+fi
+
+# Active-Active HA secondary/primary identity, peer endpoint, and shared ha-watcher secret injection
+FORCE_MOSQ_PASSWD="false"
+if [[ -n "$HA_NODE_ID" ]]; then
+  _esc_node="$(printf '%s' "$HA_NODE_ID" | sed -e 's/[&|\\]/\\&/g')"
+  sed -i "s|^NCT_NODE_ID=.*|NCT_NODE_ID=${_esc_node}|" ./.env
+fi
+if [[ -n "$HA_ROLE" ]]; then
+  sed -i "s|^NCT_CLUSTER_ROLE=.*|NCT_CLUSTER_ROLE=${HA_ROLE}|" ./.env
+fi
+if [[ -n "$HA_PEER_IP" ]]; then
+  _esc_peer="$(printf '%s' "$HA_PEER_IP" | sed -e 's/[&|\\]/\\&/g')"
+  sed -i "s|^NCT_PEER_MQTT_URL=.*|NCT_PEER_MQTT_URL=ssl://${_esc_peer}:8883|; s|^NCT_PEER_CLUSTER_BUS_URL=.*|NCT_PEER_CLUSTER_BUS_URL=grpcs://${_esc_peer}:50051|" ./.env
+fi
+if [[ -n "$HA_SECRET_FILE" ]]; then
+  [[ -f "$HA_SECRET_FILE" ]] || { echo "ERROR: --ha-secret-file not found: $HA_SECRET_FILE" >&2; exit 2; }
+  _HA_PW="$(tr -d '\r\n' < "$HA_SECRET_FILE")"
+  [[ -n "$_HA_PW" ]] || { echo "ERROR: --ha-secret-file is empty: $HA_SECRET_FILE" >&2; exit 2; }
+  if [[ "$USE_SECRETS_FILES" == "true" || -d ./secrets ]]; then
+    mkdir -p ./secrets && chmod 0700 ./secrets
+    printf '%s\n' "$_HA_PW" > ./secrets/ha_mqtt_password
+    chmod 0400 ./secrets/ha_mqtt_password
+    sed -i 's/^HA_MQTT_PASSWORD=.*/HA_MQTT_PASSWORD=/' ./.env
+  else
+    _esc_ha_pw="$(printf '%s' "$_HA_PW" | sed -e 's/[&|\\]/\\&/g')"
+    sed -i "s|^HA_MQTT_PASSWORD=.*|HA_MQTT_PASSWORD=${_esc_ha_pw}|" ./.env
+  fi
+  FORCE_MOSQ_PASSWD="true"
 fi
 
 # Strictly AFTER sha256sum -c ./images.sha256 verified all offline .tar.zst tarballs and `docker load`
@@ -476,7 +572,7 @@ if [[ -n "$BRIDGE_PROFILES" ]]; then
   fi
 fi
 
-if [[ ! -s ./mosquitto/config/passwd ]]; then
+if [[ ! -s ./mosquitto/config/passwd || "$FORCE_MOSQ_PASSWD" == "true" ]]; then
   # Pipe all least-privilege MQTT account passwords over stdin so secrets stay out of /proc/cmdline
   read_secret_val() {
     local env_k="$1" sec_f="$2" val=""
@@ -508,3 +604,4 @@ if [[ "$ENABLE_SSO" == "true" ]]; then
 else
   echo "Air-gapped Noctuai stack started on https://${ACTIVE_BIND}:8443 & MQTT TLS :8883."
 fi
+echo "Tip: run './offline-images/load-airgap-images.sh --print-firewall-rules' to view recommended Dual-NIC DOCKER-USER iptables egress lockdown rules."

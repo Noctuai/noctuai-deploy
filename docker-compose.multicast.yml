@@ -5,7 +5,15 @@
 # via switch IGMP Snooping without duplicating camera unicast bitrates and WITHOUT exposing `NIC 2` management services
 # (`nct-gateway`, `nct-mosquitto`, `postgres`, `kafka`, `nct-self-serve-api` remain 100% isolated from `NIC 1`).
 #
-# Important: `nct-cam-multicast` intentionally omits `gateway` in IPAM so default routes never traverse the untrusted Camera VLAN.
+# Important (L2 vs. L3 Routed Camera VLANs):
+#   `nct-cam-multicast` intentionally omits `gateway` in IPAM so the container default route never traverses the untrusted
+#   Camera VLAN. This zero-gateway macvlan works natively when all multicast cameras share the same L2 subnet (`MULTICAST_CAMERA_SUBNET`).
+#   If multi-bore cameras sit behind an L3 Camera VLAN router (different CIDR from `MULTICAST_CAMERA_SUBNET`), do NOT allow
+#   RTSP TCP :554 setup traffic to escape out `nct-internal` onto NIC 2 (SCADA VLAN):
+#     1. Configure switch IGMPv2/v3 Snooping + IGMP Querier on each bore VLAN (and PIM-SM Rendezvous Point if crossing L3 subnets).
+#     2. Enforce host egress firewall rules (`DOCKER-USER`, see `install-online.sh --print-firewall-rules`) blocking NIC-2 camera traffic.
+#     3. Either assign a dedicated macvlan VLAN sub-interface per routed bore VLAN or configure explicit scoped static routes on NIC 1
+#        (`ip route add <REMOTE_BORE_CIDR> via <CAM_VLAN_ROUTER_IP> dev <MULTICAST_CAMERA_NIC>`) instead of adding a default gateway.
 # Host kernel requirement scoped strictly to `NIC 1` (if reverse-path filtering drops asymmetric multicast sources):
 #   sudo sysctl -w net.ipv4.conf.<MULTICAST_CAMERA_NIC>.rp_filter=2
 #

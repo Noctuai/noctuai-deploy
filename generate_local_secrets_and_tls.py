@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Noctuai On-Premise Bootstrap — CSPRNG Secrets, Least-Privilege MQTT ACLs, `0400` Secret Files & Local X.509 CA/TLS Generator (`v2.2.0`).
+"""Noctuai On-Premise Bootstrap — CSPRNG Secrets, Least-Privilege MQTT ACLs, `0400` Secret Files & Local X.509 CA/TLS Generator (`v2.2.1`).
 
 Runs strictly locally during initial installation (`install-online.sh` or `load-airgap-images.sh`).
 Makes zero network calls and generates:
@@ -42,7 +42,9 @@ SECRET_ENV_TO_FILENAME: Dict[str, str] = {
 # (populated from .env if set; otherwise provisioned safely so Compose bind-mounts never fail)
 OPTIONAL_SECRET_ENV_TO_FILENAME: Dict[str, str] = {
     "MILESTONE_MIP_CLIENT_SECRET": "milestone_mip_client_secret",
+    "MILESTONE_MIP_PASSWORD": "milestone_mip_password",
     "BVMS_PASSWORD": "bvms_password",
+    "BVMS_SDK_BEARER_TOKEN": "bvms_sdk_bearer_token",
     "GENETEC_PASSWORD": "genetec_password",
     "OIDC_CLIENT_SECRET": "oidc_client_secret",
     "OAUTH2_COOKIE_SECRET": "oauth2_cookie_secret",

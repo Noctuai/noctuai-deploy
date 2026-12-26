@@ -133,8 +133,11 @@ services:
       MILESTONE_EVENT_SERVER_HOST: "${MILESTONE_EVENT_SERVER_HOST:-}"
       MILESTONE_EVENT_SERVER_PORT: "${MILESTONE_EVENT_SERVER_PORT:-9090}"
       MILESTONE_MIP_REST_URL: "${MILESTONE_MIP_REST_URL:-}"
+      MILESTONE_MIP_GRANT_TYPE: "${MILESTONE_MIP_GRANT_TYPE:-client_credentials}"
       MILESTONE_MIP_CLIENT_ID: "${MILESTONE_MIP_CLIENT_ID:-}"
       MILESTONE_MIP_CLIENT_SECRET: "${MILESTONE_MIP_CLIENT_SECRET:-}"
+      MILESTONE_MIP_USERNAME: "${MILESTONE_MIP_USERNAME:-}"
+      MILESTONE_MIP_PASSWORD: "${MILESTONE_MIP_PASSWORD:-}"
       MILESTONE_TLS_CA_CERT: "${MILESTONE_TLS_CA_CERT:-/etc/noctuai/certs/milestone-ca.crt}"
     read_only: true
     volumes:
@@ -214,6 +217,9 @@ services:
     environment:
       # Inside the isolated container, the single reserved GPU (device_ids below) is always mapped as cuda:0
       NVIDIA_GPU_ID: "0"
+      NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
       NCT_VLM_TIMEOUT_MS: "${NCT_VLM_TIMEOUT_MS:-1500}"
     deploy:
       resources:
@@ -486,7 +492,7 @@ services:
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       ADMIN_PASSWORD_FILE: "${ADMIN_PASSWORD_FILE:-}"
     volumes:
-      - ./self-serve:/data/self-serve # rw required exclusively for local license hot-reload atomic replace
+      - ./self-serve:/data/self-serve # rw only for Web UI license hot-reload; switch to :ro for immutable SSH-only air-gap appliances
       - ./vpa-data/output/reports:/data/reports
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
       - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
