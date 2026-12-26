@@ -14,6 +14,11 @@
 #     2. Enforce host egress firewall rules (`DOCKER-USER`, see `install-online.sh --print-firewall-rules`) blocking NIC-2 camera traffic.
 #     3. Either assign a dedicated macvlan VLAN sub-interface per routed bore VLAN or configure explicit scoped static routes on NIC 1
 #        (`ip route add <REMOTE_BORE_CIDR> via <CAM_VLAN_ROUTER_IP> dev <MULTICAST_CAMERA_NIC>`) instead of adding a default gateway.
+# Security Note (`macvlan` vs. host `DOCKER-USER`):
+#   Because Linux `macvlan` attaches container frames directly onto `NIC 1` (`parent`) at L2, traffic traversing
+#   `nct-cam-multicast` bypasses the host `iptables DOCKER-USER` chain. Enforce equivalent L2/L3 switch-port ACLs on the
+#   Camera VLAN switch port (`NIC 1`) permitting strictly RTSP TCP `:554` / RTSPS `:322` and IGMP/UDP multicast (`224.0.0.0/4`)
+#   between the GPU host and camera subnet, with zero L3 routing toward management/SCADA VLANs (`NIC 2`).
 # Host kernel requirement scoped strictly to `NIC 1` (if reverse-path filtering drops asymmetric multicast sources):
 #   sudo sysctl -w net.ipv4.conf.<MULTICAST_CAMERA_NIC>.rp_filter=2
 #

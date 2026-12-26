@@ -7,19 +7,39 @@
 set -euo pipefail
 umask 027
 
-if [[ "${1:-}" == "--print-firewall-rules" ]]; then
-  cat <<'FWEOF'
-# Noctuai Air-Gap Dual-NIC OT Egress Lockdown (`DOCKER-USER` iptables reference)
-# Replace <NIC1_CAM>, <NIC2_OT>, <PLC_MASTER_IP>, and <NCT_INTERNAL_SUBNET> (default 172.29.40.0/24):
-iptables -I DOCKER-USER -s 172.29.40.0/24 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC1_CAM> -p tcp --dport 554 -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC1_CAM> -d 224.0.0.0/4 -p udp -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC2_OT> -p tcp -m multiport --dports 4840,4590,5322,8883,9090,50051 -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC2_OT> -p tcp --dport 502 -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -j DROP
+CALLER_PWD="$(pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "$SCRIPT_DIR/docker-compose.yml" ]]; then
+  ROOT_DIR="$SCRIPT_DIR"
+else
+  ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+fi
+
+print_firewall_rules() {
+  local _fw_subnet="$(grep -m1 '^NCT_INTERNAL_SUBNET=' "${ROOT_DIR}/.env" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || true)"
+  _fw_subnet="${_fw_subnet:-172.29.40.0/24}"
+  cat <<FWEOF
+# Noctuai Air-Gap Dual-NIC OT Egress Lockdown (DOCKER-USER iptables reference)
+# Active internal bridge subnet (from .env NCT_INTERNAL_SUBNET): ${_fw_subnet}
+# Replace <NIC1_CAM>, <NIC2_OT>, and <PLC_MASTER_IP> with your host interfaces/IPs:
+iptables -I DOCKER-USER -i <NIC1_CAM> -m conntrack --ctstate NEW -j DROP
+iptables -I DOCKER-USER -s ${_fw_subnet} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC1_CAM> -p tcp -m multiport --dports 554,322 -j ACCEPT
+iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC1_CAM> -d 224.0.0.0/4 -p udp -j ACCEPT
+iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC2_OT> -p tcp -m multiport --dports 4840,4590,5322,8883,9090,50051 -j ACCEPT
+iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC2_OT> -p tcp --dport 502 -j ACCEPT
+# Optional: uncomment if using Milestone MIP REST API or OIDC/SSO IdP over HTTPS :443 on NIC 2:
+# iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC2_OT> -p tcp --dport 443 -j ACCEPT
+iptables -A DOCKER-USER -s ${_fw_subnet} -j DROP
 # If using --bridges=modbus-server (:1502/:502), restrict inbound PLC Master source IP on NIC 2:
 iptables -I DOCKER-USER -i <NIC2_OT> -p tcp --dport 1502 ! -s <PLC_MASTER_IP> -j DROP
+# Persist rules across reboots via iptables-persistent / netfilter-persistent (Debian/Ubuntu) or nftables.service (RHEL).
+# Note: --multicast (macvlan on NIC 1) bypasses host DOCKER-USER; enforce equivalent L2/L3 switch-port ACLs on NIC 1.
 FWEOF
+}
+
+if [[ "${1:-}" == "--print-firewall-rules" ]]; then
+  print_firewall_rules
   exit 0
 fi
 
@@ -31,14 +51,6 @@ fi
 for req in docker sha256sum zstd python3; do
   command -v "$req" >/dev/null 2>&1 || { echo "Missing required air-gap host tool: $req" >&2; exit 1; }
 done
-
-CALLER_PWD="$(pwd)"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [[ -f "$SCRIPT_DIR/docker-compose.yml" ]]; then
-  ROOT_DIR="$SCRIPT_DIR"
-else
-  ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-fi
 
 validate_ipv4() {
   local ip="$1" oct
@@ -60,6 +72,8 @@ HA_NODE_ID=""
 HA_ROLE=""
 HA_PEER_IP=""
 HA_SECRET_FILE=""
+PARTNER_MANAGED="false"
+PARTNER_CONTACT=""
 PRINT_FIREWALL_RULES="false"
 ALLOW_UNSIGNED="false"
 USE_SECRETS_FILES="false"
@@ -116,6 +130,21 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--ha-secret-file requires a path to the shared ha_mqtt_password file" >&2; exit 2; }
       HA_SECRET_FILE="$2"
       [[ "$HA_SECRET_FILE" != /* ]] && HA_SECRET_FILE="${CALLER_PWD}/${HA_SECRET_FILE}"
+      shift 2
+      ;;
+    --partner-managed)
+      PARTNER_MANAGED="true"
+      shift 1
+      ;;
+    --partner-contact=*)
+      PARTNER_MANAGED="true"
+      PARTNER_CONTACT="${1#--partner-contact=}"
+      shift 1
+      ;;
+    --partner-contact)
+      [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--partner-contact requires a partner L1 support label" >&2; exit 2; }
+      PARTNER_MANAGED="true"
+      PARTNER_CONTACT="$2"
       shift 2
       ;;
     --print-firewall-rules)
@@ -178,24 +207,14 @@ while [[ $# -gt 0 ]]; do
       shift 1
       ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --print-firewall-rules, --sso, --tunnel, --secrets-files, --multicast, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --sso, --tunnel, --secrets-files, --multicast, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
 done
 
 if [[ "$PRINT_FIREWALL_RULES" == "true" ]]; then
-  cat <<'FWEOF'
-# Noctuai Air-Gap Dual-NIC OT Egress Lockdown (`DOCKER-USER` iptables reference)
-iptables -I DOCKER-USER -s 172.29.40.0/24 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC1_CAM> -p tcp --dport 554 -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC1_CAM> -d 224.0.0.0/4 -p udp -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC2_OT> -p tcp -m multiport --dports 4840,4590,5322,8883,9090,50051 -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -o <NIC2_OT> -p tcp --dport 502 -j ACCEPT
-iptables -A DOCKER-USER -s 172.29.40.0/24 -j DROP
-# If using --bridges=modbus-server (:1502/:502), restrict inbound PLC Master source IP on NIC 2:
-iptables -I DOCKER-USER -i <NIC2_OT> -p tcp --dport 1502 ! -s <PLC_MASTER_IP> -j DROP
-FWEOF
+  print_firewall_rules
   exit 0
 fi
 
@@ -308,6 +327,21 @@ if [[ -n "$HA_SECRET_FILE" ]]; then
     sed -i "s|^HA_MQTT_PASSWORD=.*|HA_MQTT_PASSWORD=${_esc_ha_pw}|" ./.env
   fi
   FORCE_MOSQ_PASSWD="true"
+fi
+if [[ "$PARTNER_MANAGED" == "true" ]]; then
+  if grep -q '^NCT_PARTNER_MANAGED=' ./.env; then
+    sed -i 's/^NCT_PARTNER_MANAGED=.*/NCT_PARTNER_MANAGED=true/' ./.env
+  else
+    printf 'NCT_PARTNER_MANAGED=true\n' >> ./.env
+  fi
+fi
+if [[ -n "$PARTNER_CONTACT" ]]; then
+  _esc_pc="$(printf '%s' "$PARTNER_CONTACT" | sed -e 's/[&|\\]/\\&/g')"
+  if grep -q '^NCT_PARTNER_CONTACT_LABEL=' ./.env; then
+    sed -i "s|^NCT_PARTNER_CONTACT_LABEL=.*|NCT_PARTNER_CONTACT_LABEL=${_esc_pc}|" ./.env
+  else
+    printf 'NCT_PARTNER_CONTACT_LABEL=%s\n' "$PARTNER_CONTACT" >> ./.env
+  fi
 fi
 
 # Strictly AFTER sha256sum -c ./images.sha256 verified all offline .tar.zst tarballs and `docker load`
