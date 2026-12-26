@@ -75,7 +75,7 @@ services:
       NCT_CROSS_GPU_CORROBORATION: "true"
 
   nct-bvms-bridge:
-    image: ${NCT_BVMS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-bvms-bridge:2.1.0}
+    image: ${NCT_BVMS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-bvms-bridge:2.1.0@sha256:3573c20647e5ba6d3e738e43198296c513939e47e96d883c2276f2e0febb0881}
     profiles: ["bvms", "all-bridges"]
     restart: always
     user: "10001:10001"
@@ -111,7 +111,7 @@ services:
       - nct_bvms_tmp:/tmp
 
   nct-genetec-bridge:
-    image: ${NCT_GENETEC_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-genetec-bridge:2.1.0}
+    image: ${NCT_GENETEC_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-genetec-bridge:2.1.0@sha256:bb2d02abc09e3c09580760c0c19974cb83a29987a9a79c021b9a2cfeda6f88ae}
     profiles: ["genetec", "all-bridges"]
     restart: always
     user: "10001:10001"
@@ -146,7 +146,7 @@ services:
       - nct_genetec_tmp:/tmp
 
   nct-modbus-bridge:
-    image: ${NCT_MODBUS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-modbus-bridge:2.1.0}
+    image: ${NCT_MODBUS_BRIDGE_IMAGE:-registry.noctuai.com/nct/nct-modbus-bridge:2.1.0@sha256:54fc584386fe3bcebb626206e1f7ae850c1dd927db563d4805419c4a8d7409ee}
     profiles: ["modbus", "all-bridges"]
     restart: always
     user: "10001:10001"

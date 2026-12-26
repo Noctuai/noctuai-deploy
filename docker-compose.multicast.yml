@@ -6,8 +6,8 @@
 # (`nct-gateway`, `nct-mosquitto`, `postgres`, `kafka`, `nct-self-serve-api` remain 100% isolated from `NIC 1`).
 #
 # Important: `nct-cam-multicast` intentionally omits `gateway` in IPAM so default routes never traverse the untrusted Camera VLAN.
-# Host kernel requirement on `NIC 1` (if reverse-path filtering drops asymmetric multicast sources):
-#   sudo sysctl -w net.ipv4.conf.all.rp_filter=2
+# Host kernel requirement scoped strictly to `NIC 1` (if reverse-path filtering drops asymmetric multicast sources):
+#   sudo sysctl -w net.ipv4.conf.<MULTICAST_CAMERA_NIC>.rp_filter=2
 #
 # Usage:
 #   Single-GPU / HA: MULTICAST_CAMERA_NIC=eth1 MULTICAST_CAMERA_SUBNET=10.10.0.0/24 MULTICAST_CONTAINER_IP_RANGE=10.10.0.240/29 \

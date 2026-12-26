@@ -266,7 +266,7 @@ VLM_MODEL_NAME="$(grep -m1 '^NCT_VLM_MODEL_NAME=' ./.env 2>/dev/null | cut -d= -
 WEIGHTS_OK="false"
 WEIGHTS_SOURCE="${VLM_MODELS_DIR}"
 if [[ "$STAGE3_PROFILE" == "prompt-ai" ]]; then
-  # v2.1.0 nct-prompt-worker ships self-contained local Stage-3 weights baked into the signed container image
+  # nct-prompt-worker ships self-contained local Stage-3 weights baked into the signed container image
   WEIGHTS_OK="true"
   WEIGHTS_SOURCE="bundled inside signed nct-prompt-worker container image"
 elif stage3_weights_present "$VLM_MODELS_DIR" "$VLM_MODEL_NAME"; then
