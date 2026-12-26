@@ -104,8 +104,8 @@ services:
       NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ${BVMS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
-      - ${BVMS_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ${BVMS_MQTT_CLIENT_CERT:-./certs/bvms-client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${BVMS_MQTT_CLIENT_KEY:-./certs/bvms-client.key}:/etc/noctuai/certs/client.key:ro
       - ${BVMS_TLS_TRUST_CERT_HOST:-./certs/bvms-server.crt}:/etc/noctuai/certs/bvms-server.crt:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_bvms_tmp:/tmp
@@ -139,8 +139,8 @@ services:
       NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ${GENETEC_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
-      - ${GENETEC_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ${GENETEC_MQTT_CLIENT_CERT:-./certs/genetec-client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${GENETEC_MQTT_CLIENT_KEY:-./certs/genetec-client.key}:/etc/noctuai/certs/client.key:ro
       - ${GENETEC_TLS_CA_CERT_HOST:-./certs/genetec-server.crt}:/etc/noctuai/certs/genetec-server.crt:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_genetec_tmp:/tmp
@@ -174,8 +174,8 @@ services:
       NCT_DEDUP_WINDOW_MS: "${NCT_DEDUP_WINDOW_MS:-15000}"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ${MODBUS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
-      - ${MODBUS_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ${MODBUS_MQTT_CLIENT_CERT:-./certs/modbus-client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${MODBUS_MQTT_CLIENT_KEY:-./certs/modbus-client.key}:/etc/noctuai/certs/client.key:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_modbus_tmp:/tmp
 

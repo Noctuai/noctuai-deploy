@@ -35,6 +35,7 @@ services:
       BVMS_TLS_TRUST_CERT: "${BVMS_TLS_TRUST_CERT:-/etc/noctuai/certs/bvms-server.crt}"
       BVMS_USER: "${BVMS_USER:-}"
       BVMS_PASSWORD: "${BVMS_PASSWORD:-}"
+      BVMS_PASSWORD_FILE: "${BVMS_PASSWORD_FILE:-}"
       BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
       BVMS_VIRTUAL_INPUT_MAP: "${BVMS_VIRTUAL_INPUT_MAP:-{\"cam-01:FireSmoke\":11}}"
       BVMS_FAULT_VIRTUAL_INPUT: "${BVMS_FAULT_VIRTUAL_INPUT:-512}"
@@ -42,8 +43,8 @@ services:
       LEADER_LEASE_SECONDS: "10"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ${BVMS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
-      - ${BVMS_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ${BVMS_MQTT_CLIENT_CERT:-./certs/bvms-client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${BVMS_MQTT_CLIENT_KEY:-./certs/bvms-client.key}:/etc/noctuai/certs/client.key:ro
       # Required when --profile bvms is active: Bosch BVMS OPC UA / RCP+ server trust certificate
       - ${BVMS_TLS_TRUST_CERT_HOST:-./certs/bvms-server.crt}:/etc/noctuai/certs/bvms-server.crt:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
@@ -72,6 +73,7 @@ services:
       GENETEC_APP_ID: "${GENETEC_APP_ID:-}"
       GENETEC_USER: "${GENETEC_USER:-}"
       GENETEC_PASSWORD: "${GENETEC_PASSWORD:-}"
+      GENETEC_PASSWORD_FILE: "${GENETEC_PASSWORD_FILE:-}"
       GENETEC_TLS_CA_CERT: "${GENETEC_TLS_CA_CERT:-/etc/noctuai/certs/genetec-server.crt}"
       BRIDGES_MAPPING_FILE: "${BRIDGES_MAPPING_FILE:-/etc/noctuai/bridges-mapping.yaml}"
       GENETEC_EVENT_MAP_JSON: "${GENETEC_EVENT_MAP_JSON:-{\"cam-01:FireSmoke\":\"00000000-0000-0000-0000-000000000101\"}}"
@@ -79,8 +81,8 @@ services:
       LEADER_LEASE_SECONDS: "10"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ${GENETEC_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
-      - ${GENETEC_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ${GENETEC_MQTT_CLIENT_CERT:-./certs/genetec-client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${GENETEC_MQTT_CLIENT_KEY:-./certs/genetec-client.key}:/etc/noctuai/certs/client.key:ro
       # Required when --profile genetec is active: Genetec WebSDK server CA/trust certificate
       - ${GENETEC_TLS_CA_CERT_HOST:-./certs/genetec-server.crt}:/etc/noctuai/certs/genetec-server.crt:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
@@ -122,8 +124,8 @@ services:
       - "${MODBUS_BIND_IP:-127.0.0.1}:${MODBUS_HOST_PORT:-1502}:${MODBUS_SERVER_PORT:-1502}"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
-      - ${MODBUS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro
-      - ${MODBUS_MQTT_CLIENT_KEY:-./certs/client.key}:/etc/noctuai/certs/client.key:ro
+      - ${MODBUS_MQTT_CLIENT_CERT:-./certs/modbus-client.crt}:/etc/noctuai/certs/client.crt:ro
+      - ${MODBUS_MQTT_CLIENT_KEY:-./certs/modbus-client.key}:/etc/noctuai/certs/client.key:ro
       - ./bridges-mapping.yaml:/etc/noctuai/bridges-mapping.yaml:ro
       - nct_modbus_tmp:/tmp
 

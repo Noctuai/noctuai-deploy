@@ -36,7 +36,7 @@ if [[ -n "${FLYWAY_USER:-}" && -n "${FLYWAY_PASSWORD:-}" ]]; then
     -v flyway_user="$FLYWAY_USER" \
     -v flyway_password="$FLYWAY_PASSWORD" \
     -v app_db="$APP_DB" <<-'EOSQL'
-    SELECT format('CREATE ROLE %I LOGIN PASSWORD %L CREATEDB NOSUPERUSER NOCREATEROLE', :'flyway_user', :'flyway_password')
+    SELECT format('CREATE ROLE %I LOGIN PASSWORD %L NOCREATEDB NOSUPERUSER NOCREATEROLE', :'flyway_user', :'flyway_password')
     WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'flyway_user') \gexec
 
     SELECT format('GRANT ALL PRIVILEGES ON DATABASE %I TO %I', :'app_db', :'flyway_user') \gexec

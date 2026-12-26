@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Noctuai Air-Gap OT Bundle Loader (v2.2.0)
 # Verifies immutable SHA-256 digests BEFORE loading container archives and aligns
-# host mount UIDs/GIDs for all 10 non-root containers.
+# host mount UIDs/GIDs for all non-root containers.
 # Must run with root privileges (`sudo ./offline-images/load-airgap-images.sh`) so Linux host mounts
-# receive exact non-root container UIDs/GIDs (10001/101/1883/999/1000).
+# receive exact non-root container UIDs/GIDs (10001/101/1883/999/1000/65532).
 set -euo pipefail
 umask 027
 
@@ -43,6 +43,9 @@ STAGE3_MODE_CLI=""
 ALLOW_UNSIGNED="false"
 USE_SECRETS_FILES="false"
 ENABLE_MULTICAST="false"
+ENABLE_HA="false"
+ENABLE_SSO="false"
+ENABLE_TUNNEL="false"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --license-file)
@@ -116,8 +119,20 @@ while [[ $# -gt 0 ]]; do
       ENABLE_MULTICAST="true"
       shift 1
       ;;
+    --ha)
+      ENABLE_HA="true"
+      shift 1
+      ;;
+    --sso)
+      ENABLE_SSO="true"
+      shift 1
+      ;;
+    --tunnel)
+      ENABLE_TUNNEL="true"
+      shift 1
+      ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec], --secrets-files, --multicast, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,genetec], --ha, --sso, --tunnel, --secrets-files, --multicast, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
@@ -134,7 +149,10 @@ if [[ -n "$BRIDGE_PROFILES" ]]; then
     esac
   done
 fi
+[[ "$ENABLE_HA" == "true" && -f "${ROOT_DIR}/docker-compose.ha.yml" ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.ha.yml)
+[[ "$ENABLE_SSO" == "true" && -f "${ROOT_DIR}/docker-compose.sso.yml" ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.sso.yml)
 [[ "$USE_SECRETS_FILES" == "true" && -f "${ROOT_DIR}/docker-compose.secrets.yml" ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.secrets.yml)
+[[ "$ENABLE_SSO" == "true" && "$USE_SECRETS_FILES" == "true" && -f "${ROOT_DIR}/docker-compose.sso.secrets.yml" ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.sso.secrets.yml)
 [[ "$ENABLE_MULTICAST" == "true" && -f "${ROOT_DIR}/docker-compose.multicast.yml" ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.multicast.yml)
 
 cd "$SCRIPT_DIR"
@@ -148,8 +166,8 @@ elif [[ "$ALLOW_UNSIGNED" == "true" ]]; then
   echo "WARNING: --allow-unsigned specified; skipping detached Ed25519 check for images.sha256." >&2
 else
   echo "ERROR: Detached Ed25519 signature ($SIG_FILE) or release pubkey ($PUBKEY_FILE) missing." >&2
-  echo "Refusing to load unverified air-gap container archives. Download the signed release files from" >&2
-  echo "https://noctuai.com/downloads/ or https://github.com/Noctuai/noctuai-deploy, or pass --allow-unsigned explicitly (legacy unsigned bundles only)." >&2
+  echo "Refusing to load unverified air-gap container archives. Extract offline-images/images.sha256.sig from the signed" >&2
+  echo "noctuai-2.2.0-airgap.tar.zst release archive (verified against /SHA256SUMS.txt.sig), or pass --allow-unsigned explicitly (legacy unsigned bundles only)." >&2
   exit 2
 fi
 sha256sum -c ./images.sha256
@@ -209,7 +227,9 @@ fi
 [[ -f ./certs/gateway.key ]] && chmod 0600 ./certs/gateway.key && chown 101:101 ./certs/gateway.key ./certs/gateway.crt
 [[ -f ./certs/mqtt.key ]] && chmod 0600 ./certs/mqtt.key && chown 1883:1883 ./certs/mqtt.key ./certs/mqtt.crt
 [[ -f ./certs/cluster.key ]] && chmod 0600 ./certs/cluster.key && chown 10001:10001 ./certs/cluster.key ./certs/cluster.crt
-[[ -f ./certs/client.key ]] && chmod 0600 ./certs/client.key && chown 10001:10001 ./certs/client.key ./certs/client.crt
+for _c in client bvms-client genetec-client modbus-client; do
+  [[ -f "./certs/${_c}.key" ]] && chmod 0600 "./certs/${_c}.key" && chown 10001:10001 "./certs/${_c}.key" "./certs/${_c}.crt"
+done
 [[ -f ./certs/sso.key ]] && chmod 0600 ./certs/sso.key && chown 65532:65532 ./certs/sso.key ./certs/sso.crt
 [[ -f ./certs/ca.crt ]] && chmod 0644 ./certs/ca.crt
 chown -R 10001:10001 ./self-serve ./models ./vpa-data
@@ -227,12 +247,15 @@ if [[ -d ./secrets ]]; then
   for _shared_sec in app_password flyway_password; do
     [[ -f "./secrets/${_shared_sec}" ]] && chown "${PG_SEC_UID}:10001" "./secrets/${_shared_sec}" && chmod 0440 "./secrets/${_shared_sec}"
   done
+  for _sso_sec in oidc_client_secret oauth2_cookie_secret; do
+    [[ -f "./secrets/${_sso_sec}" ]] && chown 65532:65532 "./secrets/${_sso_sec}" && chmod 0400 "./secrets/${_sso_sec}"
+  done
 fi
 
-# --- Stage-3 Contextual AI Auto-Detection (--stage3 auto|on|off) ---
-# Keeps 2-stage standard mode (0 GB extra VRAM) on single 8-12 GB GPUs or when the Stage-3 image/weights are absent.
-# Automatically enables one shared local Stage-3 service (`nct-prompt-worker`, loaded from 04-noctuai-v2-local-prompt-worker.tar.zst) on:
-#   - 1x GPU >= 16 GB class (>= 15000 MiB, e.g. T4/L4/A4000/A4500/L40S) -> same GPU
+# --- Stage-3 Contextual AI & Tunnel Profile Sizing (--stage3 off|on|auto, --tunnel) ---
+# Explicit opt-in default (`NCT_STAGE3_MODE=off`): keeps 2-stage standard mode (0 GB extra VRAM, 0 C / 0 H across all 15/15 active containers).
+# Pass `--stage3 on` (or `--stage3 auto`) to enable the shared local Stage-3 service (`nct-prompt-worker`, loaded from 04-noctuai-v2-local-prompt-worker.tar.zst) on:
+#   - 1x GPU >= 16 GB class (>= 15000 MiB, e.g. T4/L4/A4000/A4500/L40S) -> same GPU (auto-adjusts default ENGINE_MAX_STREAMS for headroom)
 #   - 2+ GPUs >= 8 GB class (>= 7500 MiB each, e.g. 2x RTX 3070 Ti) -> dedicated secondary GPU
 upsert_env_var() {
   local file="$1" key="$2" val="$3"
@@ -293,7 +316,7 @@ stage3_weights_present() {
 STAGE3_MODE="$STAGE3_MODE_CLI"
 [[ -z "$STAGE3_MODE" ]] && STAGE3_MODE="${NCT_STAGE3_MODE:-}"
 [[ -z "$STAGE3_MODE" ]] && STAGE3_MODE="$(grep -m1 '^NCT_STAGE3_MODE=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || true)"
-STAGE3_MODE="${STAGE3_MODE:-auto}"
+STAGE3_MODE="${STAGE3_MODE:-off}"
 case "$STAGE3_MODE" in
   auto|on|off) ;;
   *) echo "Unsupported NCT_STAGE3_MODE: $STAGE3_MODE (valid: auto, on, off)" >&2; exit 2 ;;
@@ -389,13 +412,49 @@ else
 fi
 
 if [[ "$STAGE3_ENABLED" == "true" ]]; then
+  upsert_env_var ./.env "NCT_STAGE3_MODE" "$STAGE3_MODE"
   upsert_env_var ./.env "NCT_VLM_GATE_ENABLED" "true"
   upsert_env_var ./.env "NVIDIA_VLM_GPU_ID" "$SELECTED_VLM_GPU_ID"
   update_compose_profile ./.env "$STAGE3_PROFILE" "add"
   COMPOSE_BRIDGE_ARGS+=(--profile "$STAGE3_PROFILE")
 else
+  upsert_env_var ./.env "NCT_STAGE3_MODE" "off"
   upsert_env_var ./.env "NCT_VLM_GATE_ENABLED" "false"
   update_compose_profile ./.env "$STAGE3_PROFILE" "remove"
+fi
+
+# Auto-size ENGINE_TARGET_FPS & ENGINE_MAX_STREAMS cleanly for --tunnel and single-GPU Stage-3 headroom
+CUR_MAX_STREAMS="$(grep -m1 '^ENGINE_MAX_STREAMS=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || echo '32')"
+SHARD_TOTAL="$(grep -m1 '^CAMERA_SHARD_TOTAL=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || echo '1')"
+if [[ "$ENABLE_TUNNEL" == "true" ]]; then
+  upsert_env_var ./.env "ENGINE_TARGET_FPS" "3.2"
+  if [[ "$STAGE3_ENABLED" == "true" ]]; then
+    TUNNEL_CAP="42"
+    if (( GPU_BEST_MB >= 40000 )); then
+      TUNNEL_CAP="79"
+    elif (( GPU_BEST_MB >= 15000 && GPU_BEST_MB < 19000 )); then
+      TUNNEL_CAP="25"
+    fi
+    upsert_env_var ./.env "ENGINE_MAX_STREAMS" "$TUNNEL_CAP"
+    echo "Tunnel 3-stage profile (--tunnel --stage3): set ENGINE_TARGET_FPS=3.2, ENGINE_MAX_STREAMS=${TUNNEL_CAP}."
+  else
+    TUNNEL_CAP="48"
+    if (( GPU_BEST_MB >= 40000 )); then
+      TUNNEL_CAP="90"
+    elif (( GPU_BEST_MB >= 15000 && GPU_BEST_MB < 19000 )); then
+      TUNNEL_CAP="29"
+    fi
+    upsert_env_var ./.env "ENGINE_MAX_STREAMS" "$TUNNEL_CAP"
+    echo "Tunnel 2-stage profile (--tunnel): set ENGINE_TARGET_FPS=3.2, ENGINE_MAX_STREAMS=${TUNNEL_CAP}."
+  fi
+elif [[ "$STAGE3_ENABLED" == "true" && "$SHARD_TOTAL" == "1" && "$CUR_MAX_STREAMS" == "32" && "$SELECTED_VLM_GPU_ID" == "$PRIMARY_GPU_ID" ]]; then
+  if (( GPU_BEST_MB >= 19000 )); then
+    upsert_env_var ./.env "ENGINE_MAX_STREAMS" "28"
+    echo "Stage-3 active on single >= 20 GB GPU (${GPU_BEST_MB} MiB): auto-adjusted ENGINE_MAX_STREAMS 32 -> 28 @ 5.0 FPS."
+  elif (( GPU_BEST_MB >= 15000 )); then
+    upsert_env_var ./.env "ENGINE_MAX_STREAMS" "17"
+    echo "Stage-3 active on single 16 GB GPU (${GPU_BEST_MB} MiB): auto-adjusted ENGINE_MAX_STREAMS 32 -> 17 @ 5.0 FPS."
+  fi
 fi
 chmod 0600 ./.env
 
@@ -443,4 +502,9 @@ fi
 
 docker compose "${COMPOSE_BRIDGE_ARGS[@]}" up -d --no-build --remove-orphans
 ACTIVE_BIND="$(grep -m1 '^GATEWAY_BIND_IP=' ./.env | cut -d= -f2- || echo '127.0.0.1')"
-echo "Air-gapped Noctuai stack started on https://${ACTIVE_BIND}:8443 & MQTT TLS :8883."
+if [[ "$ENABLE_SSO" == "true" ]]; then
+  SSO_PORT="$(grep -m1 '^SSO_PROXY_PORT=' ./.env 2>/dev/null | cut -d= -f2- || echo '443')"
+  echo "Air-gapped Noctuai SSO stack started on https://${ACTIVE_BIND}:${SSO_PORT:-443} & MQTT TLS :8883 (direct :8443 bypass disabled)."
+else
+  echo "Air-gapped Noctuai stack started on https://${ACTIVE_BIND}:8443 & MQTT TLS :8883."
+fi

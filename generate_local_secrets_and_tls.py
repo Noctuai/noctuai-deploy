@@ -3,12 +3,13 @@
 
 Runs strictly locally during initial installation (`install-online.sh` or `load-airgap-images.sh`).
 Makes zero network calls and generates:
-1. Per-host CSPRNG database, JWT, operator, and per-service MQTT credentials (`integrator`, `self_serve`,
+1. Per-host CSPRNG database, JWT, operator, HA config-sync, and per-service MQTT credentials (`integrator`, `self_serve`,
    `bvms-bridge`, `genetec-bridge`, `modbus-bridge`, `ha-watcher`, `scada_ro`).
 2. Optional `0400` file-backed secrets (`--secrets-dir ./secrets` + `--scrub-env-secrets`) for `docker-compose.secrets.yml`
-   (`*_FILE` & Spring Boot `configtree:/run/secrets/`) so credentials never appear in `docker inspect`.
+   & `docker-compose.sso.secrets.yml` (`*_FILE` & Spring Boot `configtree:/run/secrets/`) so credentials never appear in `docker inspect`.
 3. Least-privilege Mosquitto `acl` (`0` `#` root wildcards for bridges, self-serve API, HA watcher, or external SCADA).
-4. Local Root CA (`./certs/ca.crt`) + least-privilege 397-day leaf keypairs (`gateway`, `mqtt`, `cluster`, `client`, `sso`).
+4. Local Root CA (`./certs/ca.crt`) + least-privilege 397-day leaf keypairs (`gateway`, `mqtt`, `cluster`, `client`,
+   `bvms-client`, `genetec-client`, `modbus-client`, `sso`).
 """
 from __future__ import annotations
 
@@ -34,6 +35,17 @@ SECRET_ENV_TO_FILENAME: Dict[str, str] = {
     "MODBUS_MQTT_PASSWORD": "modbus_mqtt_password",
     "HA_MQTT_PASSWORD": "ha_mqtt_password",
     "MQTT_SCADA_RO_PASSWORD": "mqtt_scada_ro_password",
+    "NCT_CONFIG_SYNC_API_KEY": "config_sync_api_key",
+}
+
+# Optional external integration secrets backed by 0400 files when --secrets-dir is active
+# (populated from .env if set; otherwise provisioned safely so Compose bind-mounts never fail)
+OPTIONAL_SECRET_ENV_TO_FILENAME: Dict[str, str] = {
+    "MILESTONE_MIP_CLIENT_SECRET": "milestone_mip_client_secret",
+    "BVMS_PASSWORD": "bvms_password",
+    "GENETEC_PASSWORD": "genetec_password",
+    "OIDC_CLIENT_SECRET": "oidc_client_secret",
+    "OAUTH2_COOKIE_SECRET": "oauth2_cookie_secret",
 }
 
 LEAST_PRIVILEGE_MOSQUITTO_ACL = """# Noctuai v2.2.0 Least-Privilege Mosquitto MQTT ACL
@@ -161,7 +173,7 @@ def generate_secrets_in_env(
             if stripped and not stripped.startswith("#") and "=" in stripped:
                 k, v = stripped.split("=", 1)
                 k = k.strip()
-                if k in SECRET_ENV_TO_FILENAME and v:
+                if (k in SECRET_ENV_TO_FILENAME or k in OPTIONAL_SECRET_ENV_TO_FILENAME) and v:
                     resolved_secrets[k] = v
                     if secrets_dir is not None and scrub_env_secrets:
                         updated.append(f"{k}=")
@@ -193,9 +205,16 @@ def generate_secrets_in_env(
                 sec_val = resolved_secrets.get(env_key) or (
                     secrets.token_hex(32) if env_key == "JWT_SECRET" else secrets.token_urlsafe(24)
                 )
-                if sec_file.exists():
-                    os.chmod(sec_file, 0o600)
                 sec_file.write_text(sec_val + "\n", encoding="utf-8")
+                os.chmod(sec_file, 0o400)
+        for env_key, fname in OPTIONAL_SECRET_ENV_TO_FILENAME.items():
+            sec_file = secrets_dir / fname
+            if not sec_file.exists():
+                sec_val = resolved_secrets.get(env_key, "")
+                if not sec_val and env_key == "OAUTH2_COOKIE_SECRET":
+                    # 32-byte ASCII hex secret accepted natively by oauth2-proxy --cookie-secret-file
+                    sec_val = secrets.token_hex(16)
+                sec_file.write_text((sec_val + "\n") if sec_val else "", encoding="utf-8")
                 os.chmod(sec_file, 0o400)
 
     env_path.write_text("\n".join(updated) + "\n", encoding="utf-8")
@@ -293,7 +312,16 @@ def generate_local_tls(
     if not shutil.which("openssl"):
         raise RuntimeError("openssl binary is required on the host to generate local TLS certs.")
 
-    leaf_names = ("gateway", "mqtt", "cluster", "client", "sso")
+    leaf_names = (
+        "gateway",
+        "mqtt",
+        "cluster",
+        "client",
+        "bvms-client",
+        "genetec-client",
+        "modbus-client",
+        "sso",
+    )
     needs_signing = renew_leaves or any(
         not ((certs_dir / f"{name}.crt").exists() and (certs_dir / f"{name}.key").exists())
         for name in leaf_names
@@ -371,7 +399,10 @@ def generate_local_tls(
     sign_leaf_cert(certs_dir, "gateway", hostname, ca_crt, ca_key, "serverAuth", san_csv, 0o600, force_renew=renew_leaves)
     sign_leaf_cert(certs_dir, "mqtt", f"{hostname}-mqtt", ca_crt, ca_key, "serverAuth,clientAuth", san_csv, 0o600, force_renew=renew_leaves)
     sign_leaf_cert(certs_dir, "cluster", f"{hostname}-cluster-bus", ca_crt, ca_key, "serverAuth,clientAuth", san_csv, 0o600, force_renew=renew_leaves)
-    sign_leaf_cert(certs_dir, "client", "noctuai-bridge-client", ca_crt, ca_key, "clientAuth", None, 0o600, force_renew=renew_leaves)
+    sign_leaf_cert(certs_dir, "client", "noctuai-core-client", ca_crt, ca_key, "clientAuth", None, 0o600, force_renew=renew_leaves)
+    sign_leaf_cert(certs_dir, "bvms-client", "noctuai-bvms-bridge", ca_crt, ca_key, "clientAuth", None, 0o600, force_renew=renew_leaves)
+    sign_leaf_cert(certs_dir, "genetec-client", "noctuai-genetec-bridge", ca_crt, ca_key, "clientAuth", None, 0o600, force_renew=renew_leaves)
+    sign_leaf_cert(certs_dir, "modbus-client", "noctuai-modbus-bridge", ca_crt, ca_key, "clientAuth", None, 0o600, force_renew=renew_leaves)
     sign_leaf_cert(certs_dir, "sso", f"{hostname}-sso", ca_crt, ca_key, "serverAuth", san_csv, 0o600, force_renew=renew_leaves)
     # Note: `gateway.crt` / `gateway.key` (0600 101:101) are authoritative; no duplicate root-owned `tls.key` copy is created.
 

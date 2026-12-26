@@ -95,7 +95,7 @@
     "type": "function",
     "z": "nct_tab_scada",
     "name": "Map to SCADA / IEC-104 Payload",
-    "func": "const ev = msg.payload || {};\nmsg.payload = {\n  source: 'noctuai',\n  dedupKey: ev.dedupKey || ev.eventId,\n  cameraId: ev.cameraId,\n  externalStreamId: ev.externalStreamId,\n  analytic: ev.analytic,\n  state: ev.lifecycleState === 'ACTIVE' ? 1 : 0,\n  confidence: ev.confidence || 0,\n  snapshotUrl: ev.snapshotUrl || null,\n  timestampUtc: ev.timestampUtc || new Date().toISOString()\n};\nreturn msg;",
+    "func": "const ev = msg.payload || {};\nconst subZones = Array.isArray(ev.subZones) ? ev.subZones : (ev.subZone ? [ev.subZone] : []);\nmsg.payload = {\n  source: 'noctuai',\n  dedupKey: ev.dedupKey || ev.eventId,\n  cameraId: ev.cameraId,\n  externalStreamId: ev.externalStreamId,\n  analytic: ev.analytic,\n  subZone: subZones.length ? subZones[0] : null,\n  subZones,\n  state: ev.lifecycleState === 'ACTIVE' ? 1 : 0,\n  confidence: ev.confidence || 0,\n  snapshotUrl: ev.snapshotUrl || null,\n  timestampUtc: ev.timestampUtc || new Date().toISOString()\n};\nreturn msg;",
     "outputs": 1,
     "x": 940,
     "y": 140,

@@ -1,8 +1,12 @@
-# Noctuai Enterprise OIDC / SSO / MFA Ingress Override (`docker-compose.sso.yml`)
+# Noctuai Enterprise OIDC / SSO / MFA Ingress Override (`docker-compose.sso.yml`, `v2.2.0`)
 # Exposes `oauth2-proxy` on HTTPS :443 at deterministic internal bridge IP `172.29.40.250`
 # while overriding `nct-gateway` to zero external ports (`!override []`) so LAN clients
 # cannot bypass OIDC/MFA via `:8443`, and pinning `OAUTH2_TRUSTED_PROXY_CIDR=172.29.40.250/32`.
-# Usage: docker compose -f docker-compose.yml -f docker-compose.sso.yml up -d
+# Standard usage:
+#   docker compose -f docker-compose.yml -f docker-compose.sso.yml up -d
+# Hardened NIS2 file-backed secrets usage (zero secrets in `docker inspect`, zero ingress blackhole):
+#   docker compose -f docker-compose.yml -f docker-compose.sso.yml -f docker-compose.secrets.yml -f docker-compose.sso.secrets.yml up -d
+#   (Automated via: sudo ./install-online.sh --sso --secrets-files --bind-ip <NIC2_IP>)
 
 services:
   nct-gateway:

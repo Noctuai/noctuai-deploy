@@ -20,6 +20,7 @@ services:
   nct-self-serve-api:
     environment:
       NCT_SHADOW_MODE: "true"
+      NCT_SUPPRESS_EXTERNAL_OUTPUTS: "true"
       NCT_ENABLE_SHADOW_SUMMARY_PDF: "true"
 
   nct-frontend:
@@ -29,6 +30,26 @@ services:
   nct-vision-engine:
     environment:
       ENGINE_OPERATING_MODE: "shadow"
+
+  # Explicit bridge-muting overrides so live SCADA coils, BVMS Virtual Inputs, and Genetec Custom Events
+  # CANNOT fire even when `docker-compose.bridges.yml` is layered during 30-Day Shadow-Mode SAT:
+  nct-bvms-bridge:
+    profiles: ["bvms", "all-bridges"]
+    environment:
+      NCT_SHADOW_MODE: "true"
+      NCT_SUPPRESS_EXTERNAL_OUTPUTS: "true"
+
+  nct-genetec-bridge:
+    profiles: ["genetec", "all-bridges"]
+    environment:
+      NCT_SHADOW_MODE: "true"
+      NCT_SUPPRESS_EXTERNAL_OUTPUTS: "true"
+
+  nct-modbus-bridge:
+    profiles: ["modbus", "all-bridges"]
+    environment:
+      NCT_SHADOW_MODE: "true"
+      NCT_SUPPRESS_EXTERNAL_OUTPUTS: "true"
 
   nct-vision-engine-shadow:
     image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.3@sha256:34ec32852bcdaaf68a13c8fa29371a0c50c9fc1ff977fcb888ee4686a10f9a3d}
