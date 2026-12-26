@@ -2,7 +2,7 @@
 
 Pre-trial inspectable **Docker Compose stacks**, Dual-NIC bootstrap scripts, declarative **Milestone / Bosch BVMS / Genetec / Modbus TCP** bridge configurations, output-muted **30-Day Shadow-Mode** overlay, **CycloneDX 1.5 SBOM**, and **Ed25519 (`k2026-prod-01`)** cryptographic verification manifests for the **[Noctuai](https://noctuai.com/)** on-premise industrial video analytics platform.
 
-Full Deployment Guide: **[noctuai.com/docs/quickstart-deployment](https://noctuai.com/docs/quickstart-deployment/)** · Request Free 30-Day Trial Key: **[noctuai.com/pricing](https://noctuai.com/pricing/)**
+Full Deployment Guide: **[noctuai.com/docs/quickstart-deployment](https://noctuai.com/docs/quickstart-deployment/)** · Latest Release: **[`v2.2.0` Release Notes](https://github.com/Noctuai/noctuai-deploy/releases/tag/v2.2.0)** · Request Free 30-Day Trial Key: **[noctuai.com/pricing](https://noctuai.com/pricing/)**
 
 ---
 
