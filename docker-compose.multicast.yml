@@ -1,0 +1,69 @@
+# Noctuai RTSP UDP Multicast (`IGMPv2/v3`) Dual-NIC Tunnel Overlay (`docker-compose.multicast.yml`, `v2.2.0`, `NCT2-118`)
+# Attaches an isolated L2 `macvlan` interface bound strictly to `NIC 1` (`MULTICAST_CAMERA_NIC`, e.g. `eth1` or `ens1f0.110`)
+# ONLY to `nct-vision-engine` GPU workers so Active-Active HA tunnel nodes (`node-a` + `node-b`) can subscribe to
+# `239.0.0.0/8` RTSP UDP multicast streams (`rtsp://<cam>/stream2?transport=multicast` or `ENGINE_RTSP_TRANSPORT=udp_multicast`)
+# via switch IGMP Snooping without duplicating camera unicast bitrates and WITHOUT exposing `NIC 2` management services
+# (`nct-gateway`, `nct-mosquitto`, `postgres`, `kafka`, `nct-self-serve-api` remain 100% isolated from `NIC 1`).
+#
+# Important: `nct-cam-multicast` intentionally omits `gateway` in IPAM so default routes never traverse the untrusted Camera VLAN.
+# Host kernel requirement on `NIC 1` (if reverse-path filtering drops asymmetric multicast sources):
+#   sudo sysctl -w net.ipv4.conf.all.rp_filter=2
+#
+# Usage:
+#   Single-GPU / HA: MULTICAST_CAMERA_NIC=eth1 MULTICAST_CAMERA_SUBNET=10.10.0.0/24 MULTICAST_CONTAINER_IP_RANGE=10.10.0.240/29 \
+#     docker compose -f docker-compose.yml -f docker-compose.multicast.yml up -d
+#   With HA overlay: docker compose -f docker-compose.yml -f docker-compose.ha.yml -f docker-compose.multicast.yml up -d
+
+services:
+  nct-vision-engine:
+    networks:
+      - default
+      - nct-internal
+      - nct-data
+      - nct-cam-multicast
+    environment:
+      ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-udp_multicast}"
+
+  nct-vision-engine-gpu1:
+    profiles: ["multi-gpu"]
+    networks:
+      - default
+      - nct-internal
+      - nct-data
+      - nct-cam-multicast
+    environment:
+      ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-udp_multicast}"
+
+  nct-vision-engine-gpu2:
+    profiles: ["gpu4"]
+    networks:
+      - default
+      - nct-internal
+      - nct-data
+      - nct-cam-multicast
+    environment:
+      ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-udp_multicast}"
+
+  nct-vision-engine-gpu3:
+    profiles: ["gpu4"]
+    networks:
+      - default
+      - nct-internal
+      - nct-data
+      - nct-cam-multicast
+    environment:
+      ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-udp_multicast}"
+
+networks:
+  nct-internal:
+    driver: bridge
+  nct-data:
+    driver: bridge
+  nct-cam-multicast:
+    driver: macvlan
+    driver_opts:
+      parent: "${MULTICAST_CAMERA_NIC:-eth1}"
+    ipam:
+      config:
+        - subnet: "${MULTICAST_CAMERA_SUBNET:-10.10.0.0/24}"
+          ip_range: "${MULTICAST_CONTAINER_IP_RANGE:-10.10.0.240/29}"

@@ -1,7 +1,7 @@
-# Noctuai On-Premise Production Compose Stack (v2.1.0)
-# Hardened for OT / NIS2: explicit non-root UIDs across all runtime containers,
-# no-new-privileges, cap_drop ALL, bounded JSON log rotation (50m x 5),
-# zero docker.sock mount, HTTPS :8443 & MQTT TLS :8883 default (cleartext :8088/:1883 disabled).
+# Noctuai On-Premise Production Compose Stack (v2.2.0)
+# Hardened for OT / NIS2: 0 CRITICAL CVEs across all 16/16 containers, explicit non-root UIDs,
+# no-new-privileges, cap_drop ALL, bounded JSON log rotation (50m x 5), least-privilege MQTT ACL accounts,
+# optional 0400 *_FILE secrets (-f docker-compose.secrets.yml), and RTSP UDP Multicast (-f docker-compose.multicast.yml).
 # Override any *_IMAGE env var with an enterprise registry `@sha256:` digest in `.env`.
 
 x-logging: &default-logging
@@ -21,10 +21,15 @@ services:
     networks: ["nct-data"]
     logging: *default-logging
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_PASSWORD_FILE: ${POSTGRES_PASSWORD_FILE:-}
       POSTGRES_DB: ${POSTGRES_DB:-noctuai}
+      FLYWAY_USER: ${FLYWAY_USER:-flyway}
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:-}
+      FLYWAY_PASSWORD_FILE: ${FLYWAY_PASSWORD_FILE:-}
       APP_USER: ${APP_USER:-integrator}
-      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      APP_PASSWORD_FILE: ${APP_PASSWORD_FILE:-}
       APP_DB: ${APP_DB:-nctintegration}
       REPORTING_DB: ${REPORTING_DB:-nctreporting}
     volumes:
@@ -93,24 +98,30 @@ services:
     environment:
       LICENSING_TYPE: offline
       LICENSING_OFFLINE_TOKEN: ${LICENSING_OFFLINE_TOKEN:-file:/run/noctuai/license/license.key}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JDBC_URL: "jdbc:postgresql://postgresql:5432/${APP_DB:-nctintegration}"
+      JDBC_USER: ${APP_USER:-integrator}
+      JDBC_PASSWORD: ${APP_PASSWORD:-}
+      FLYWAY_USER: ${FLYWAY_USER:-flyway}
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:-}
       DB_HOST: postgresql
       DB_PORT: "5432"
       DB_NAME: ${APP_DB:-nctintegration}
       DB_USER: ${APP_USER:-integrator}
-      DB_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      DB_PASSWORD: ${APP_PASSWORD:-}
+      KAFKA_BOOTSTRAP_ADDRESS: "kafka:19092"
       KAFKA_BOOTSTRAP_SERVERS: "kafka:19092"
       LOG_PATH: /var/log/noctuai
       NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
       NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@noctuai.com}"
-      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       NCT_TLS_CERT_EXPIRY_WARN_DAYS: "${NCT_TLS_CERT_EXPIRY_WARN_DAYS:-30}"
       MQTT_URL: "ssl://nct-mosquitto:8883"
       MQTT_SERVER: "ssl://nct-mosquitto:8883"
       MQTT_USER: "${APP_USER:-integrator}"
       MQTT_USERNAME: "${APP_USER:-integrator}"
-      MQTT_PASSWORD: "${APP_PASSWORD:?Set APP_PASSWORD in .env}"
+      MQTT_PASSWORD: "${APP_PASSWORD:-}"
       APPLICATION_MQTT_PERSISTENCE_MODE: "IN_MEMORY"
       MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
       MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
@@ -135,7 +146,7 @@ services:
       - nct_backend_logs:/var/log/noctuai
 
   nct-vision-engine:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.2@sha256:61facd15acd8e47a022713c6197118258a2de37608f388f469602fcf9826cf7c}
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.3@sha256:34ec32852bcdaaf68a13c8fa29371a0c50c9fc1ff977fcb888ee4686a10f9a3d}
     restart: always
     hostname: nct-vision-engine
     user: "10001:10001"
@@ -154,6 +165,7 @@ services:
       ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
       ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
+      ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-tcp}"
       NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
       NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
       NCT_PROMPT_WORKER_URL: "${NCT_PROMPT_WORKER_URL:-http://nct-prompt-worker:8099}"
@@ -214,7 +226,7 @@ services:
 
   # Optional Multi-GPU Worker for 2× passive NVIDIA L4 (2U) or 2× RTX A4500 (4U/Tower) (--profile multi-gpu; set CAMERA_SHARD_TOTAL=2 in .env)
   nct-vision-engine-gpu1:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.2@sha256:61facd15acd8e47a022713c6197118258a2de37608f388f469602fcf9826cf7c}
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.3@sha256:34ec32852bcdaaf68a13c8fa29371a0c50c9fc1ff977fcb888ee4686a10f9a3d}
     profiles: ["multi-gpu"]
     restart: always
     hostname: nct-vision-engine-gpu1
@@ -234,6 +246,7 @@ services:
       ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
       ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
+      ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-tcp}"
       NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
       NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
       NCT_PROMPT_WORKER_URL: "${NCT_PROMPT_WORKER_URL:-http://nct-prompt-worker:8099}"
@@ -265,7 +278,7 @@ services:
 
   # Optional Multi-GPU Workers for 4× passive single-slot NVIDIA L4 72 W (2U) or 4× RTX A4500 (4U) (--profile multi-gpu --profile gpu4; set CAMERA_SHARD_TOTAL=4 in .env)
   nct-vision-engine-gpu2:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.2@sha256:61facd15acd8e47a022713c6197118258a2de37608f388f469602fcf9826cf7c}
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.3@sha256:34ec32852bcdaaf68a13c8fa29371a0c50c9fc1ff977fcb888ee4686a10f9a3d}
     profiles: ["gpu4"]
     restart: always
     hostname: nct-vision-engine-gpu2
@@ -285,6 +298,7 @@ services:
       ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
       ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
+      ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-tcp}"
       NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
       NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
       NCT_PROMPT_WORKER_URL: "${NCT_PROMPT_WORKER_URL:-http://nct-prompt-worker:8099}"
@@ -315,7 +329,7 @@ services:
       - nct_vision_gpu2_logs:/var/log/noctuai
 
   nct-vision-engine-gpu3:
-    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.2@sha256:61facd15acd8e47a022713c6197118258a2de37608f388f469602fcf9826cf7c}
+    image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.3@sha256:34ec32852bcdaaf68a13c8fa29371a0c50c9fc1ff977fcb888ee4686a10f9a3d}
     profiles: ["gpu4"]
     restart: always
     hostname: nct-vision-engine-gpu3
@@ -335,6 +349,7 @@ services:
       ENGINE_MAX_STREAMS: "${ENGINE_MAX_STREAMS:-32}"
       ENGINE_TARGET_FPS: "${ENGINE_TARGET_FPS:-5.0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
+      ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-tcp}"
       NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
       NCT_VLM_GATE_ENABLED: "${NCT_VLM_GATE_ENABLED:-false}"
       NCT_PROMPT_WORKER_URL: "${NCT_PROMPT_WORKER_URL:-http://nct-prompt-worker:8099}"
@@ -365,7 +380,7 @@ services:
       - nct_vision_gpu3_logs:/var/log/noctuai
 
   nct-renderer:
-    image: ${NCT_RENDERER_IMAGE:-registry.noctuai.com/nct/nct-renderer:3.2.7@sha256:c4785c3efbb4ff56be28bb49ad8153b90c1db8b2219026239fa408900b085c56}
+    image: ${NCT_RENDERER_IMAGE:-registry.noctuai.com/nct/nct-renderer:3.3.0@sha256:3ff4c064b2744bca4e07a1e33e0acb92d2be8fe4fd8505d4d596098b0ab80b4f}
     restart: always
     hostname: nct-renderer
     user: "10001:10001"
@@ -375,10 +390,28 @@ services:
     networks: ["nct-data"]
     logging: *default-logging
     environment:
+      KAFKA_BOOTSTRAP_SERVERS_ENV: "kafka:19092"
       STORAGE_MINUTES_TO_LEAVE: ${STORAGE_MINUTES_TO_LEAVE:-30}
     volumes:
       - ./vpa-data/output:/workspace/output
       - nct_renderer_tmp:/tmp
+
+  nct-renderer-reporting:
+    image: ${NCT_RENDERER_REPORTING_IMAGE:-registry.noctuai.com/nct/nct-renderer-reporting:3.3.0@sha256:c97e9cafce56479fa65327b4a940ca9a4d62cc7a86c8425aa3d850e30d82bd6c}
+    restart: always
+    hostname: nct-renderer-reporting
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: ["nct-data"]
+    logging: *default-logging
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS_ENV: "kafka:19092"
+      STORAGE_MINUTES_TO_LEAVE: ${STORAGE_MINUTES_TO_LEAVE:-30}
+    volumes:
+      - ./vpa-data/output:/workspace/output
+      - nct_renderer_reporting_tmp:/tmp
 
   nct-reporting:
     image: ${NCT_REPORTING_IMAGE:-registry.noctuai.com/nct-reporting/nct-reporting:2.0.0@sha256:1f8c19f01be89a351780fef1676a7b627ac3d064c35dee51b8960a0bff648d7e}
@@ -396,18 +429,25 @@ services:
       kafka:
         condition: service_started
     environment:
+      JDBC_URL: "jdbc:postgresql://postgresql:5432/${REPORTING_DB:-nctreporting}"
+      JDBC_USER: ${APP_USER:-integrator}
+      JDBC_PASSWORD: ${APP_PASSWORD:-}
+      FLYWAY_USER: ${FLYWAY_USER:-flyway}
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:-}
       DB_HOST: postgresql
       DB_PORT: "5432"
       DB_NAME: ${REPORTING_DB:-nctreporting}
       DB_USER: ${APP_USER:-integrator}
-      DB_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      DB_PASSWORD: ${APP_PASSWORD:-}
+      KAFKA_BOOTSTRAP_ADDRESS: "kafka:19092"
       KAFKA_BOOTSTRAP_SERVERS: "kafka:19092"
+      NCT_STANDALONE_API_URL: "http://nct-backend:8080"
     volumes:
       - nct_reporting_tmp:/tmp
 
   nct-self-serve-api:
     # 100% local on-LAN service: offline license hot-reload, RetentionGuard, OpenAPI 3.1, MCP & PDF exports (0 internet calls)
-    image: ${NCT_SELF_SERVE_IMAGE:-registry.noctuai.com/nct/nct-self-serve-api:4.0.4@sha256:e7b3a70d0985dedc02cc920d5fd62e40f5e8e2cd7bfba14ed6c133ad12347d5f}
+    image: ${NCT_SELF_SERVE_IMAGE:-registry.noctuai.com/nct/nct-self-serve-api:4.1.0@sha256:be01574187438c3027aa557a252802c95fd853cf6d31cdd371e70fd664e3c41a}
     restart: always
     hostname: nct-self-serve-api
     user: "10001:10001"
@@ -422,15 +462,35 @@ services:
       NCT_MCP_ENABLED: "${NCT_MCP_ENABLED:-false}"
       NCT_MCP_ALLOW_SNAPSHOTS: "${NCT_MCP_ALLOW_SNAPSHOTS:-false}"
       NCT_VLM_BACKEND: "local_only"
+      REPORTING_PG_HOST: "postgresql"
+      REPORTING_PG_PORT: "5432"
+      REPORTING_PG_DB: "${REPORTING_DB:-nctreporting}"
+      REPORTING_PG_USER: "${APP_USER:-integrator}"
+      REPORTING_PG_PASSWORD: "${APP_PASSWORD:-}"
+      REPORTING_PG_PASSWORD_FILE: "${REPORTING_PG_PASSWORD_FILE:-}"
+      REPORTS_STORAGE_DIR: "/data/reports"
+      BACKEND_JWT_SECRET: "${JWT_SECRET:-}"
+      BACKEND_JWT_SECRET_FILE: "${BACKEND_JWT_SECRET_FILE:-}"
+      MQTT_URL: "ssl://nct-mosquitto:8883"
+      MQTT_USER: "${SELF_SERVE_MQTT_USER:-self_serve}"
+      MQTT_PASSWORD: "${SELF_SERVE_MQTT_PASSWORD:-}"
+      MQTT_PASSWORD_FILE: "${SELF_SERVE_MQTT_PASSWORD_FILE:-}"
+      MQTT_CA_CERT: "/etc/noctuai/certs/ca.crt"
+      MQTT_CLIENT_CERT: "/etc/noctuai/certs/client.crt"
+      MQTT_CLIENT_KEY: "/etc/noctuai/certs/client.key"
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@noctuai.com}"
-      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      ADMIN_PASSWORD_FILE: "${ADMIN_PASSWORD_FILE:-}"
     volumes:
       - ./self-serve:/data/self-serve # rw required exclusively for local license hot-reload atomic replace
       - ./vpa-data/output/reports:/data/reports
+      - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
+      - ./certs/client.key:/etc/noctuai/certs/client.key:ro
       - nct_api_tmp:/tmp
 
   nct-frontend:
-    image: ${NCT_FRONTEND_IMAGE:-registry.noctuai.com/nct/nct-web-ui:2.0.2@sha256:bc83eeb2abb8193b7eba84374e86f829cd0e1e4ad1e0fab2b0c2a4393d8a1a39}
+    image: ${NCT_FRONTEND_IMAGE:-registry.noctuai.com/nct/nct-web-ui:2.0.3@sha256:c5f622adcb98b6093ad518ba838677942a796449bde63da98c4fa3a9bc1c0523}
     restart: always
     hostname: nct-frontend
     user: "10001:10001"
@@ -481,6 +541,7 @@ volumes:
   nct_backend_logs:
   nct_backend_tmp:
   nct_renderer_tmp:
+  nct_renderer_reporting_tmp:
   nct_reporting_tmp:
   nct_api_tmp:
   nct_frontend_tmp:

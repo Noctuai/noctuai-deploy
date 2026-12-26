@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Noctuai On-Premise Stack — Self-Serve Bootstrap (v2.1.0)
+# Noctuai On-Premise Stack — Self-Serve Bootstrap (v2.2.0)
 # Generates local secrets (`POSTGRES_PASSWORD`, `APP_PASSWORD`, `MQTT_SCADA_RO_PASSWORD`, `JWT_SECRET`)
 # Must run with root privileges (`sudo ./install-online.sh`) so Linux host mounts receive
 # exact non-root container UIDs/GIDs (10001 engine/API, 101 nginx, 1883 mosquitto, 999 postgres, 1000 kafka).
@@ -33,6 +33,8 @@ SHARED_CA_DIR=""
 STAGE3_MODE_CLI=""
 ALLOW_UNPINNED="false"
 ALLOW_UNSIGNED="false"
+USE_SECRETS_FILES="false"
+ENABLE_MULTICAST="false"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --license-file)
@@ -100,16 +102,24 @@ while [[ $# -gt 0 ]]; do
       ALLOW_UNSIGNED="true"
       shift 1
       ;;
+    --secrets-files)
+      USE_SECRETS_FILES="true"
+      shift 1
+      ;;
+    --multicast)
+      ENABLE_MULTICAST="true"
+      shift 1
+      ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec], --allow-unpinned, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 auto|on|off, --bridges[=bvms,modbus,genetec], --secrets-files, --multicast, --allow-unpinned, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
 done
 
-COMPOSE_BRIDGE_ARGS=()
+COMPOSE_BRIDGE_ARGS=(-f docker-compose.yml)
 if [[ -n "$BRIDGE_PROFILES" ]]; then
-  COMPOSE_BRIDGE_ARGS=(-f docker-compose.yml -f docker-compose.bridges.yml)
+  COMPOSE_BRIDGE_ARGS+=(-f docker-compose.bridges.yml)
   IFS=',' read -r -a _PROFS <<< "$BRIDGE_PROFILES"
   for _p in "${_PROFS[@]}"; do
     case "$_p" in
@@ -118,6 +128,8 @@ if [[ -n "$BRIDGE_PROFILES" ]]; then
     esac
   done
 fi
+[[ "$USE_SECRETS_FILES" == "true" && -f ./docker-compose.secrets.yml ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.secrets.yml)
+[[ "$ENABLE_MULTICAST" == "true" && -f ./docker-compose.multicast.yml ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.multicast.yml)
 
 mkdir -p ./self-serve ./certs ./.ca-private ./models ./vpa-data/output/reports ./mosquitto/config ./nct-pgdata ./kafka_data
 chmod 0700 ./.ca-private
@@ -138,9 +150,12 @@ fi
 GEN_SCRIPT="./generate_local_secrets_and_tls.py"
 [[ -f "./scripts/generate_local_secrets_and_tls.py" ]] && GEN_SCRIPT="./scripts/generate_local_secrets_and_tls.py"
 
+SECRETS_GEN_ARGS=()
+[[ "$USE_SECRETS_FILES" == "true" ]] && SECRETS_GEN_ARGS=(--secrets-dir ./secrets --scrub-env-secrets)
+
 if [[ ! -f ./.env ]]; then
   cp ./.env.template ./.env
-  python3 "$GEN_SCRIPT" --env-file ./.env --certs-dir ./certs --ca-key-dir ./.ca-private ${SHARED_CA_DIR:+--ca-dir "$SHARED_CA_DIR"} ${HOST_SAN:+--san "$HOST_SAN"} ${BIND_IP:+--bind-ip "$BIND_IP"}
+  python3 "$GEN_SCRIPT" --env-file ./.env --certs-dir ./certs --ca-key-dir ./.ca-private "${SECRETS_GEN_ARGS[@]}" ${SHARED_CA_DIR:+--ca-dir "$SHARED_CA_DIR"} ${HOST_SAN:+--san "$HOST_SAN"} ${BIND_IP:+--bind-ip "$BIND_IP"}
   chmod 0600 ./.env
 elif [[ -n "$BIND_IP" ]]; then
   _ESC_BIND_IP="$(printf '%s' "$BIND_IP" | sed -e 's/[&/\]/\\&/g')"
@@ -154,10 +169,22 @@ fi
 [[ -f ./certs/client.key ]] && chmod 0600 ./certs/client.key && chown 10001:10001 ./certs/client.key ./certs/client.crt
 [[ -f ./certs/sso.key ]] && chmod 0600 ./certs/sso.key && chown 65532:65532 ./certs/sso.key ./certs/sso.crt
 [[ -f ./certs/ca.crt ]] && chmod 0644 ./certs/ca.crt
-chown -R 10001:10001 ./models ./vpa-data
+chown -R 10001:10001 ./self-serve ./models ./vpa-data
+[[ -f ./self-serve/license.key ]] && chmod 0400 ./self-serve/license.key
 chown -R 999:999 ./nct-pgdata
 chown -R 1000:1000 ./kafka_data
 chown -R 1883:1883 ./mosquitto
+if [[ -d ./secrets ]]; then
+  chmod 0700 ./secrets
+  PG_SEC_UID=70
+  grep -q 'user: "999:999"' ./docker-compose.yml 2>/dev/null && PG_SEC_UID=999
+  chown 10001:10001 ./secrets/* 2>/dev/null || true
+  chmod 0400 ./secrets/* 2>/dev/null || true
+  [[ -f ./secrets/postgres_password ]] && chown "${PG_SEC_UID}:${PG_SEC_UID}" ./secrets/postgres_password && chmod 0400 ./secrets/postgres_password
+  for _shared_sec in app_password flyway_password; do
+    [[ -f "./secrets/${_shared_sec}" ]] && chown "${PG_SEC_UID}:10001" "./secrets/${_shared_sec}" && chmod 0440 "./secrets/${_shared_sec}"
+  done
+fi
 
 # --- Stage-3 Contextual AI Auto-Detection (--stage3 auto|on|off) ---
 # Keeps 2-stage standard mode (0 GB extra VRAM) on single 8-12 GB GPUs (e.g. RTX 4060 / 3070 Ti / A2000 12 GB).
@@ -407,25 +434,31 @@ fi
 # registry.noctuai.com serves signed read-only OCI container layers over HTTPS :443 without login
 # (encrypted neural weights inside ./models unlock exclusively via local Ed25519 ./self-serve/license.key).
 # Private enterprise mirrors requiring credentials may pre-authenticate via `docker login` before running this script.
-if [[ ${#COMPOSE_BRIDGE_ARGS[@]} -gt 0 ]]; then
-  docker compose "${COMPOSE_BRIDGE_ARGS[@]}" pull --quiet
-else
-  docker compose pull --quiet
-fi
-if [[ ! -s ./mosquitto/config/passwd ]] && grep -q '^APP_PASSWORD=' ./.env; then
-  # Pipe both integrator and scada_ro passwords over stdin so secrets never appear in /proc/cmdline
-  APP_PW="$(grep -m1 '^APP_PASSWORD=' ./.env | cut -d= -f2-)"
-  RO_PW="$(grep -m1 '^MQTT_SCADA_RO_PASSWORD=' ./.env | cut -d= -f2- || true)"
+docker compose "${COMPOSE_BRIDGE_ARGS[@]}" pull --quiet
+if [[ ! -s ./mosquitto/config/passwd ]]; then
+  # Pipe all least-privilege MQTT account passwords over stdin so secrets never appear in /proc/cmdline
+  read_secret_val() {
+    local env_k="$1" sec_f="$2" val=""
+    if [[ -f "./secrets/${sec_f}" ]]; then val="$(tr -d '\r\n' < "./secrets/${sec_f}")"; fi
+    if [[ -z "$val" && -f ./.env ]]; then val="$(grep -m1 "^${env_k}=" ./.env | cut -d= -f2- || true)"; fi
+    printf '%s' "$val"
+  }
   {
-    printf 'integrator:%s\n' "$APP_PW"
-    [[ -n "$RO_PW" ]] && printf 'scada_ro:%s\n' "$RO_PW"
+    for pair in \
+      "integrator:APP_PASSWORD:app_password" \
+      "self_serve:SELF_SERVE_MQTT_PASSWORD:self_serve_mqtt_password" \
+      "bvms-bridge:BVMS_MQTT_PASSWORD:bvms_mqtt_password" \
+      "genetec-bridge:GENETEC_MQTT_PASSWORD:genetec_mqtt_password" \
+      "modbus-bridge:MODBUS_MQTT_PASSWORD:modbus_mqtt_password" \
+      "ha-watcher:HA_MQTT_PASSWORD:ha_mqtt_password" \
+      "scada_ro:MQTT_SCADA_RO_PASSWORD:mqtt_scada_ro_password"; do
+      IFS=':' read -r _u _ek _sf <<< "$pair"
+      _pw="$(read_secret_val "$_ek" "$_sf")"
+      [[ -n "$_pw" ]] && printf '%s:%s\n' "$_u" "$_pw"
+    done
   } | docker compose run --rm --no-deps -i -v "$(pwd)/mosquitto/config:/mosquitto/config:rw" --entrypoint sh nct-mosquitto -c 'umask 077 && cat > /mosquitto/config/passwd && mosquitto_passwd -U /mosquitto/config/passwd && chown 1883:1883 /mosquitto/config/passwd && chmod 0640 /mosquitto/config/passwd'
 fi
-if [[ ${#COMPOSE_BRIDGE_ARGS[@]} -gt 0 ]]; then
-  docker compose "${COMPOSE_BRIDGE_ARGS[@]}" up -d --remove-orphans
-else
-  docker compose up -d --remove-orphans
-fi
+docker compose "${COMPOSE_BRIDGE_ARGS[@]}" up -d --remove-orphans
 
 ACTIVE_BIND="$(grep -m1 '^GATEWAY_BIND_IP=' ./.env | cut -d= -f2- || echo '127.0.0.1')"
 echo "Noctuai ready on https://${ACTIVE_BIND}:8443 (cleartext :8088 disabled by default)."

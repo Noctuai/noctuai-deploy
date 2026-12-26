@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Noctuai On-Premise Bootstrap — CSPRNG Secrets & Local X.509 CA/TLS Generator.
+"""Noctuai On-Premise Bootstrap — CSPRNG Secrets, Least-Privilege MQTT ACLs, `0400` Secret Files & Local X.509 CA/TLS Generator (`v2.2.0`, `NCT2-118`).
 
 Runs strictly locally during initial installation (`install-online.sh` or `load-airgap-images.sh`).
-Makes zero network calls and generates random per-host passwords, JWT secrets, and an
-isolated local Root CA (`./certs/ca.crt`) + least-privilege keypairs for:
-- Gateway HTTPS server TLS (`gateway.crt`/`gateway.key`, 0600 for UID 101)
-- Mosquitto MQTT mTLS broker (`mqtt.crt`/`mqtt.key`, 0600 for UID 1883)
-- Active-Active HA mTLS gRPC cluster bus (`cluster.crt`/`cluster.key`, 0600 for UID 10001)
-- VMS/SCADA bridge mTLS clients (`client.crt`/`client.key`, 0600 for UID 10001)
-- Optional OIDC/SSO oauth2-proxy (`sso.crt`/`sso.key`, 0600 for UID 65532)
+Makes zero network calls and generates:
+1. Per-host CSPRNG database, JWT, operator, and per-service MQTT credentials (`integrator`, `self_serve`,
+   `bvms-bridge`, `genetec-bridge`, `modbus-bridge`, `ha-watcher`, `scada_ro`).
+2. Optional `0400` file-backed secrets (`--secrets-dir ./secrets` + `--scrub-env-secrets`) for `docker-compose.secrets.yml`
+   (`*_FILE` & Spring Boot `configtree:/run/secrets/`) so credentials never appear in `docker inspect`.
+3. Least-privilege Mosquitto `acl` (`0` `#` root wildcards for bridges, self-serve API, HA watcher, or external SCADA).
+4. Local Root CA (`./certs/ca.crt`) + least-privilege 397-day leaf keypairs (`gateway`, `mqtt`, `cluster`, `client`, `sso`).
 """
 from __future__ import annotations
 
@@ -20,6 +20,90 @@ import secrets
 import shutil
 import socket
 import subprocess
+from typing import Dict
+
+SECRET_ENV_TO_FILENAME: Dict[str, str] = {
+    "POSTGRES_PASSWORD": "postgres_password",
+    "FLYWAY_PASSWORD": "flyway_password",
+    "APP_PASSWORD": "app_password",
+    "JWT_SECRET": "jwt_secret",
+    "ADMIN_PASSWORD": "admin_password",
+    "SELF_SERVE_MQTT_PASSWORD": "self_serve_mqtt_password",
+    "BVMS_MQTT_PASSWORD": "bvms_mqtt_password",
+    "GENETEC_MQTT_PASSWORD": "genetec_mqtt_password",
+    "MODBUS_MQTT_PASSWORD": "modbus_mqtt_password",
+    "HA_MQTT_PASSWORD": "ha_mqtt_password",
+    "MQTT_SCADA_RO_PASSWORD": "mqtt_scada_ro_password",
+}
+
+LEAST_PRIVILEGE_MOSQUITTO_ACL = """# Noctuai v2.2.0 Least-Privilege Mosquitto MQTT ACL (NCT2-118)
+# Zero '#' root wildcards on bridges, self-serve control-plane, HA watcher, or external SCADA accounts.
+
+user integrator
+topic readwrite alarming/#
+topic readwrite reporting/#
+topic readwrite alarming.fire-smoke
+topic readwrite alarming.fire-smoke-tunnel
+topic readwrite alarming.flare-inspection
+topic readwrite alarming.intruder-detection
+topic readwrite alarming.ppe
+topic readwrite alarming.fall-detection
+topic readwrite reporting.fire-smoke
+topic readwrite reporting.fire-smoke-tunnel
+topic readwrite reporting.flare-inspection
+topic readwrite reporting.intruder-detection
+topic readwrite reporting.ppe
+topic readwrite noctuai/v2/ha/#
+
+user self_serve
+topic read alarming/#
+topic readwrite alarming.fire-smoke
+topic readwrite alarming.fire-smoke-tunnel
+topic readwrite alarming.flare-inspection
+topic readwrite alarming.intruder-detection
+topic readwrite alarming.ppe
+topic readwrite alarming.fall-detection
+topic write noctuai/v2/events/#
+topic write noctuai/v2/notifications/#
+topic write noctuai/v2/health/#
+topic write noctuai/v2/flare/#
+
+user bvms-bridge
+topic read noctuai/v2/events/#
+topic read noctuai/v2/health/#
+topic read noctuai/v2/flare/#
+topic read noctuai/v2/ha/lease/#
+topic write noctuai/v2/ha/lease/bvms/#
+topic write noctuai/v2/bridges/bvms/status
+
+user genetec-bridge
+topic read noctuai/v2/events/#
+topic read noctuai/v2/health/#
+topic read noctuai/v2/flare/#
+topic read noctuai/v2/ha/lease/#
+topic write noctuai/v2/ha/lease/genetec/#
+topic write noctuai/v2/bridges/genetec/status
+
+user modbus-bridge
+topic read noctuai/v2/events/#
+topic read noctuai/v2/health/#
+topic read noctuai/v2/flare/#
+topic read noctuai/v2/ha/lease/#
+topic write noctuai/v2/ha/lease/modbus/#
+topic write noctuai/v2/bridges/modbus/status
+
+user ha-watcher
+topic read noctuai/v2/events/#
+topic read noctuai/v2/health/#
+topic readwrite noctuai/v2/ha/lease/#
+topic write noctuai/v2/ha/status/#
+
+user scada_ro
+topic read noctuai/v2/events/#
+topic read noctuai/v2/notifications/#
+topic read noctuai/v2/health/#
+topic read noctuai/v2/flare/#
+"""
 
 
 def detect_default_lan_ip() -> str | None:
@@ -34,30 +118,89 @@ def detect_default_lan_ip() -> str | None:
     return None
 
 
-def generate_secrets_in_env(env_path: Path, bind_ip: str | None = None) -> None:
+def generate_secrets_in_env(
+    env_path: Path,
+    bind_ip: str | None = None,
+    secrets_dir: Path | None = None,
+    scrub_env_secrets: bool = False,
+) -> Dict[str, str]:
     if not env_path.exists():
         raise FileNotFoundError(f"Missing environment file: {env_path}")
 
     lines = env_path.read_text(encoding="utf-8").splitlines()
     updated: list[str] = []
+    resolved_secrets: Dict[str, str] = {}
+
     for line in lines:
+        stripped = line.strip()
         if bind_ip and line.startswith("GATEWAY_BIND_IP="):
             updated.append(f"GATEWAY_BIND_IP={bind_ip}")
         elif bind_ip and line.startswith("MQTT_BIND_IP="):
             updated.append(f"MQTT_BIND_IP={bind_ip}")
         elif bind_ip and line.startswith("MODBUS_BIND_IP="):
             updated.append(f"MODBUS_BIND_IP={bind_ip}")
-        elif "=REPLACE_WITH_64_HEX_CSPRNG_SECRET" in line:
-            key = line.split("=", 1)[0]
-            updated.append(f"{key}={secrets.token_hex(32)}")
-        elif "=REPLACE_WITH_CSPRNG_SECRET" in line or "=REPLACE_WITH_ADMIN_PASSWORD" in line:
-            key = line.split("=", 1)[0]
-            updated.append(f"{key}={secrets.token_urlsafe(24)}")
+        elif bind_ip and line.startswith("GATEWAY_BIND_ADDRESS="):
+            updated.append(f"GATEWAY_BIND_ADDRESS={bind_ip}")
+        elif bind_ip and line.startswith("MQTT_BIND_ADDRESS="):
+            updated.append(f"MQTT_BIND_ADDRESS={bind_ip}")
+        elif "=REPLACE_WITH_64_HEX_CSPRNG_SECRET" in line or "=REPLACE_WITH_GENERATED_64_HEX_JWT_SECRET" in line:
+            key = line.split("=", 1)[0].strip()
+            val = secrets.token_hex(32)
+            resolved_secrets[key] = val
+            updated.append(f"{key}=" if (secrets_dir is not None and scrub_env_secrets and key in SECRET_ENV_TO_FILENAME) else f"{key}={val}")
+        elif (
+            "=REPLACE_WITH_CSPRNG_SECRET" in line
+            or "=REPLACE_WITH_ADMIN_PASSWORD" in line
+            or "=REPLACE_WITH_GENERATED_" in line
+        ):
+            key = line.split("=", 1)[0].strip()
+            val = secrets.token_urlsafe(24)
+            resolved_secrets[key] = val
+            updated.append(f"{key}=" if (secrets_dir is not None and scrub_env_secrets and key in SECRET_ENV_TO_FILENAME) else f"{key}={val}")
         else:
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                k, v = stripped.split("=", 1)
+                k = k.strip()
+                if k in SECRET_ENV_TO_FILENAME and v:
+                    resolved_secrets[k] = v
+                    if secrets_dir is not None and scrub_env_secrets:
+                        updated.append(f"{k}=")
+                        continue
             updated.append(line)
+
+    # Ensure all least-privilege MQTT account secrets exist even when upgrading an older .env.template
+    existing_keys = {
+        ln.split("=", 1)[0].strip()
+        for ln in updated
+        if ln.strip() and not ln.lstrip().startswith("#") and "=" in ln
+    }
+    for req_key, fname in SECRET_ENV_TO_FILENAME.items():
+        if req_key == "FLYWAY_PASSWORD" and "FLYWAY_PASSWORD" not in existing_keys:
+            resolved_secrets.setdefault("FLYWAY_PASSWORD", resolved_secrets.get("APP_PASSWORD") or secrets.token_urlsafe(24))
+            continue
+        if req_key not in resolved_secrets:
+            val = secrets.token_hex(32) if req_key == "JWT_SECRET" else secrets.token_urlsafe(24)
+            resolved_secrets[req_key] = val
+            if req_key not in existing_keys:
+                updated.append(f"{req_key}=" if (secrets_dir is not None and scrub_env_secrets) else f"{req_key}={val}")
+
+    if secrets_dir is not None:
+        secrets_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(secrets_dir, 0o700)
+        for env_key, fname in SECRET_ENV_TO_FILENAME.items():
+            sec_file = secrets_dir / fname
+            if not sec_file.exists():
+                sec_val = resolved_secrets.get(env_key) or (
+                    secrets.token_hex(32) if env_key == "JWT_SECRET" else secrets.token_urlsafe(24)
+                )
+                if sec_file.exists():
+                    os.chmod(sec_file, 0o600)
+                sec_file.write_text(sec_val + "\n", encoding="utf-8")
+                os.chmod(sec_file, 0o400)
 
     env_path.write_text("\n".join(updated) + "\n", encoding="utf-8")
     os.chmod(env_path, 0o600)
+    return resolved_secrets
 
 
 def sign_leaf_cert(
@@ -200,7 +343,9 @@ def generate_local_tls(
         "DNS:localhost",
         f"DNS:{hostname}",
         "DNS:nct-mosquitto",
+        "DNS:mosquitto",
         "DNS:nct-gateway",
+        "DNS:nct-api-gateway",
         "DNS:nct-backend",
         "DNS:oauth2-proxy",
         "IP:127.0.0.1",
@@ -228,10 +373,18 @@ def generate_local_tls(
     sign_leaf_cert(certs_dir, "cluster", f"{hostname}-cluster-bus", ca_crt, ca_key, "serverAuth,clientAuth", san_csv, 0o600, force_renew=renew_leaves)
     sign_leaf_cert(certs_dir, "client", "noctuai-bridge-client", ca_crt, ca_key, "clientAuth", None, 0o600, force_renew=renew_leaves)
     sign_leaf_cert(certs_dir, "sso", f"{hostname}-sso", ca_crt, ca_key, "serverAuth", san_csv, 0o600, force_renew=renew_leaves)
+    # Compatibility copy `tls.crt`/`tls.key` for standalone-v2 gateway configs expecting `certs/tls.crt`
+    tls_crt = certs_dir / "tls.crt"
+    tls_key = certs_dir / "tls.key"
+    if renew_leaves or not (tls_crt.exists() and tls_key.exists()):
+        shutil.copy2(certs_dir / "gateway.crt", tls_crt)
+        shutil.copy2(certs_dir / "gateway.key", tls_key)
+        os.chmod(tls_crt, 0o644)
+        os.chmod(tls_key, 0o600)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate local CSPRNG secrets and TLS certs for Noctuai.")
+    parser = argparse.ArgumentParser(description="Generate local CSPRNG secrets, 0400 secret files, least-privilege MQTT ACLs, and TLS certs for Noctuai.")
     parser.add_argument("--env-file", type=Path, default=Path("./.env"))
     parser.add_argument("--certs-dir", type=Path, default=Path("./certs"))
     parser.add_argument("--ca-key-dir", type=Path, default=Path("./.ca-private"))
@@ -244,6 +397,17 @@ def main() -> None:
     parser.add_argument("--san", type=str, default=None, help="Optional comma-separated host LAN IPs or DNS FQDNs.")
     parser.add_argument("--bind-ip", type=str, default=None, help="Optional NIC 2 management IP for GATEWAY_BIND_IP and MQTT_BIND_IP.")
     parser.add_argument(
+        "--secrets-dir",
+        type=Path,
+        default=None,
+        help="Optional directory for 0400 file-backed secrets (used with -f docker-compose.secrets.yml / systemd LoadCredential).",
+    )
+    parser.add_argument(
+        "--scrub-env-secrets",
+        action="store_true",
+        help="When --secrets-dir is active, blank out plaintext password values in .env so docker inspect carries zero secrets.",
+    )
+    parser.add_argument(
         "--renew-leaf-certs",
         action="store_true",
         help="Rotate 397-day leaf TLS certificates (gateway, mqtt, cluster, client, sso) against existing ca.crt without modifying .env secrets.",
@@ -252,7 +416,12 @@ def main() -> None:
 
     combined_san = ",".join(x for x in [args.san, args.bind_ip] if x) or None
     if not args.renew_leaf_certs:
-        generate_secrets_in_env(args.env_file, bind_ip=args.bind_ip)
+        generate_secrets_in_env(
+            args.env_file,
+            bind_ip=args.bind_ip,
+            secrets_dir=args.secrets_dir,
+            scrub_env_secrets=args.scrub_env_secrets,
+        )
     generate_local_tls(
         args.certs_dir,
         extra_san=combined_san,
@@ -280,13 +449,7 @@ def main() -> None:
         os.chmod(mosq_conf, 0o640)
     mosq_acl = mosq_dir / "acl"
     if not mosq_acl.exists():
-        mosq_acl.write_text(
-            "user integrator\n"
-            "topic readwrite #\n\n"
-            "user scada_ro\n"
-            "topic read noctuai/v2/#\n",
-            encoding="utf-8",
-        )
+        mosq_acl.write_text(LEAST_PRIVILEGE_MOSQUITTO_ACL, encoding="utf-8")
         os.chmod(mosq_acl, 0o640)
     mosq_passwd = mosq_dir / "passwd"
     if not mosq_passwd.exists():
