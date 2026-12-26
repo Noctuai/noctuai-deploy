@@ -82,6 +82,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
+    networks: ["nct-internal"]
     cpus: "2.0"
     mem_limit: 3g
     shm_size: "128m"
@@ -90,6 +91,7 @@ services:
       ENGINE_OPERATING_MODE: "shadow"
       ENGINE_GPU_DEVICE_ID: "${NVIDIA_GPU_ID:-0}"
       ENGINE_REQUIRE_ENCRYPTED_MODELS: "1"
+      NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
     command:
       - "run-shadow"
       - "--manifest"

@@ -149,7 +149,7 @@
       ],
       "status": "not_affected",
       "justification": "inline_mitigations_already_exist",
-      "impact_statement": "Upstream Debian 13 base OS library (libc-bin, libc6) carries no published vendor fix (fixableCriticalHigh=0). The optional nct-prompt-worker container (NCT_STAGE3_MODE=off by default) has 0 published host ports, runs non-root (UID 10001), read_only=true, cap_drop=ALL on internal-only nct-data, and accepts strictly internal loopback/service-plane image-crop inference requests from nct-vision-engine."
+      "impact_statement": "Upstream Debian 13 base OS library (libc-bin, libc6) carries no published vendor fix (fixableCriticalHigh=0). The optional nct-prompt-worker container (NCT_STAGE3_MODE=off by default) has 0 published host ports, runs non-root (UID 10001), read_only=true, cap_drop=ALL on internal-only nct-data, and accepts strictly internal image-crop inference requests from nct-vision-engine plus authenticated RBAC-gated UTF-8 prompt/OCR text payloads validated and length-bounded (<= 512 chars, control characters stripped, zero arbitrary iconv charset conversion) by nct-self-serve-api."
     },
     {
       "vulnerability": {

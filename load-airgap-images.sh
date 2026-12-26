@@ -31,15 +31,33 @@ iptables -A NOCTUAI_EGRESS -i <NIC2_OT> -p tcp -m multiport --dports 1502,502 ! 
 iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
 iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC1_CAM> -p tcp -m multiport --dports 554,322 -j ACCEPT
 iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC1_CAM> -d 224.0.0.0/4 -p udp -j ACCEPT
+# Optional NIC 1: uncomment if polling ONVIF PTZ MoveStatus over HTTP/HTTPS (:80/:443) on tunnel/yard PTZ cameras:
+# iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC1_CAM> -p tcp -m multiport --dports 80,443 -j ACCEPT
 iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -p tcp -m multiport --dports 4840,4590,5322,8883,9090,50051 -j ACCEPT
 iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -p tcp --dport 502 -j ACCEPT
-# Optional: uncomment if using Milestone MIP REST API or OIDC/SSO IdP over HTTPS :443 on NIC 2:
+# Optional NIC 2: uncomment if using Milestone MIP REST API or OIDC/SSO IdP over HTTPS :443:
 # iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -p tcp --dport 443 -j ACCEPT
+# Optional NIC 2: uncomment if using Active-Active HA config sync (gitops_json_pull to peer :8443):
+# iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -d <HA_PEER_IP> -p tcp --dport 8443 -j ACCEPT
+# Optional NIC 2: uncomment if using offline LAN SMTP notifications (:25/:465/:587):
+# iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -d <LAN_SMTP_IP> -p tcp -m multiport --dports 25,465,587 -j ACCEPT
+# Optional NIC 2: uncomment if resolving internal OT FQDNs (e.g. node-b.ot.local / OIDC IdP) via internal DNS :53:
+# iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -d <OT_DNS_IP> -p udp --dport 53 -j ACCEPT
+# iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -d <OT_DNS_IP> -p tcp --dport 53 -j ACCEPT
 iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -j DROP
 iptables -A NOCTUAI_EGRESS -j RETURN
-# Verify NOCTUAI_EGRESS sits at line 1 BEFORE Docker's trailing RETURN:
-# iptables -L DOCKER-USER -v -n --line-numbers && iptables -L NOCTUAI_EGRESS -v -n --line-numbers
-# Persist rules across reboots via iptables-persistent / netfilter-persistent (Debian/Ubuntu) or nftables.service (RHEL).
+# IPv6 parity (block unexpected IPv6 container egress/ingress if IPv6 is enabled on host interfaces):
+ip6tables -N NOCTUAI_EGRESS6 2>/dev/null || true
+ip6tables -F NOCTUAI_EGRESS6
+ip6tables -C DOCKER-USER -j NOCTUAI_EGRESS6 2>/dev/null || ip6tables -I DOCKER-USER 1 -j NOCTUAI_EGRESS6
+ip6tables -A NOCTUAI_EGRESS6 -i <NIC1_CAM> -m conntrack --ctstate NEW -j DROP
+ip6tables -A NOCTUAI_EGRESS6 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+ip6tables -A NOCTUAI_EGRESS6 -i br-+ -j DROP
+ip6tables -A NOCTUAI_EGRESS6 -i docker0 -j DROP
+ip6tables -A NOCTUAI_EGRESS6 -j RETURN
+# Verify NOCTUAI_EGRESS sits at line 1 BEFORE Docker's trailing RETURN (IPv4 & IPv6):
+# iptables -L DOCKER-USER -v -n --line-numbers && iptables -L NOCTUAI_EGRESS -v -n --line-numbers && ip6tables -L NOCTUAI_EGRESS6 -v -n --line-numbers
+# Persist rules across reboots via iptables-persistent / netfilter-persistent (Debian/Ubuntu) or nftables.service (RHEL; inet filter).
 # Note: --multicast (macvlan on NIC 1) bypasses host DOCKER-USER; enforce equivalent L2/L3 switch-port ACLs on NIC 1.
 FWEOF
 }
@@ -80,6 +98,7 @@ ENABLE_MULTICAST="false"
 ENABLE_HA="false"
 ENABLE_SSO="false"
 ENABLE_TUNNEL="false"
+GPU_SHARD_COUNT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --license-file)
@@ -212,8 +231,23 @@ while [[ $# -gt 0 ]]; do
       ENABLE_TUNNEL="true"
       shift 1
       ;;
+    --multi-gpu)
+      GPU_SHARD_COUNT="2"
+      shift 1
+      ;;
+    --gpus=*)
+      GPU_SHARD_COUNT="${1#--gpus=}"
+      case "$GPU_SHARD_COUNT" in 1|2|3|4) ;; *) echo "Unsupported --gpus value: $GPU_SHARD_COUNT (valid: 1, 2, 3, 4)" >&2; exit 2 ;; esac
+      shift 1
+      ;;
+    --gpus)
+      [[ $# -ge 2 && -n "${2:-}" ]] || { echo "--gpus requires a value: 1, 2, 3, or 4" >&2; exit 2; }
+      GPU_SHARD_COUNT="$2"
+      case "$GPU_SHARD_COUNT" in 1|2|3|4) ;; *) echo "Unsupported --gpus value: $GPU_SHARD_COUNT (valid: 1, 2, 3, 4)" >&2; exit 2 ;; esac
+      shift 2
+      ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --dry-run, --sso, --tunnel, --secrets-files, --no-secrets-files, --multicast, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --gpus 1|2|3|4, --multi-gpu, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --dry-run, --sso, --tunnel, --secrets-files, --no-secrets-files, --multicast, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
@@ -232,7 +266,7 @@ Mode:             100% Air-Gap Offline Bundle (Ed25519 images.sha256.sig + sha25
 Root Directory:   ${ROOT_DIR}
 Bind IP (NIC 2):  ${BIND_IP:-127.0.0.1 (default loopback)}
 Stage-3 Mode:     ${STAGE3_MODE_CLI:-off (default 2-stage 0 C / 0 H)}
-Tunnel Profile:   ${ENABLE_TUNNEL} | Active-Active HA: ${ENABLE_HA} (${HA_ROLE:-standalone} ${HA_NODE_ID:-node-a})
+Tunnel Profile:   ${ENABLE_TUNNEL} | GPU Shards: ${GPU_SHARD_COUNT:-1} | Active-Active HA: ${ENABLE_HA} (${HA_ROLE:-standalone} ${HA_NODE_ID:-node-a})
 OIDC SSO (:443):  ${ENABLE_SSO} | File-Backed 0400 Secrets: ${USE_SECRETS_FILES} | Multicast NIC 1: ${ENABLE_MULTICAST}
 Partner Managed:  ${PARTNER_MANAGED} ${PARTNER_CONTACT:+(${PARTNER_CONTACT})}
 Bridges Enabled:  ${BRIDGE_PROFILES:-none}
@@ -273,6 +307,11 @@ fi
 [[ "$USE_SECRETS_FILES" == "true" && -f "${ROOT_DIR}/docker-compose.secrets.yml" ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.secrets.yml)
 [[ "$ENABLE_SSO" == "true" && "$USE_SECRETS_FILES" == "true" && -f "${ROOT_DIR}/docker-compose.sso.secrets.yml" ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.sso.secrets.yml)
 [[ "$ENABLE_MULTICAST" == "true" && -f "${ROOT_DIR}/docker-compose.multicast.yml" ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.multicast.yml)
+if [[ -n "$GPU_SHARD_COUNT" && "$GPU_SHARD_COUNT" != "1" ]]; then
+  COMPOSE_BRIDGE_ARGS+=(--profile multi-gpu)
+  [[ "$GPU_SHARD_COUNT" == "3" ]] && COMPOSE_BRIDGE_ARGS+=(--profile gpu3)
+  [[ "$GPU_SHARD_COUNT" == "4" ]] && COMPOSE_BRIDGE_ARGS+=(--profile gpu4)
+fi
 
 cd "$SCRIPT_DIR"
 # Fail-closed Ed25519 signature verification for images.sha256 (override explicitly via --allow-unsigned)
@@ -599,7 +638,11 @@ else
   update_compose_profile ./.env "$STAGE3_PROFILE" "remove"
 fi
 
-# Auto-size ENGINE_TARGET_FPS & ENGINE_MAX_STREAMS cleanly for --tunnel and single-GPU Stage-3 headroom
+# Auto-size ENGINE_TARGET_FPS, CAMERA_SHARD_TOTAL & ENGINE_MAX_STREAMS cleanly for --gpus/--multi-gpu, --tunnel, and Stage-3
+if [[ -n "$GPU_SHARD_COUNT" ]]; then
+  upsert_env_var ./.env "CAMERA_SHARD_TOTAL" "$GPU_SHARD_COUNT"
+  echo "Multi-GPU sharding configured (--gpus ${GPU_SHARD_COUNT}): set CAMERA_SHARD_TOTAL=${GPU_SHARD_COUNT}."
+fi
 CUR_MAX_STREAMS="$(grep -m1 '^ENGINE_MAX_STREAMS=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || echo '32')"
 SHARD_TOTAL="$(grep -m1 '^CAMERA_SHARD_TOTAL=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || echo '1')"
 if [[ "$ENABLE_TUNNEL" == "true" ]]; then
