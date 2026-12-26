@@ -632,6 +632,22 @@ elif [[ "$STAGE3_ENABLED" == "true" && "$SHARD_TOTAL" == "1" && "$CUR_MAX_STREAM
     echo "Stage-3 active on single 16 GB GPU (${GPU_BEST_MB} MiB): auto-adjusted ENGINE_MAX_STREAMS 32 -> 17 @ 5.0 FPS."
   fi
 fi
+_CF_LIST=""
+_CP_LIST=""
+_idx=0
+while (( _idx < ${#COMPOSE_BRIDGE_ARGS[@]} )); do
+  if [[ "${COMPOSE_BRIDGE_ARGS[$_idx]}" == "-f" ]]; then
+    _CF_LIST="${_CF_LIST:+${_CF_LIST}:}${COMPOSE_BRIDGE_ARGS[$((_idx + 1))]}"
+    _idx=$((_idx + 2))
+  elif [[ "${COMPOSE_BRIDGE_ARGS[$_idx]}" == "--profile" ]]; then
+    _CP_LIST="${_CP_LIST:+${_CP_LIST},}${COMPOSE_BRIDGE_ARGS[$((_idx + 1))]}"
+    _idx=$((_idx + 2))
+  else
+    _idx=$((_idx + 1))
+  fi
+done
+upsert_env_var ./.env "COMPOSE_FILE" "$_CF_LIST"
+upsert_env_var ./.env "COMPOSE_PROFILES" "$_CP_LIST"
 chmod 0600 ./.env
 
 # Bridge TLS trust-certificate pre-flight check when optional VMS bridges are enabled
