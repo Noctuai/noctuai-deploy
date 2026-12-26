@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Noctuai On-Premise Bootstrap — CSPRNG Secrets, Least-Privilege MQTT ACLs, `0400` Secret Files & Local X.509 CA/TLS Generator (`v2.2.0`, `NCT2-118`).
+"""Noctuai On-Premise Bootstrap — CSPRNG Secrets, Least-Privilege MQTT ACLs, `0400` Secret Files & Local X.509 CA/TLS Generator (`v2.2.0`).
 
 Runs strictly locally during initial installation (`install-online.sh` or `load-airgap-images.sh`).
 Makes zero network calls and generates:
@@ -36,7 +36,7 @@ SECRET_ENV_TO_FILENAME: Dict[str, str] = {
     "MQTT_SCADA_RO_PASSWORD": "mqtt_scada_ro_password",
 }
 
-LEAST_PRIVILEGE_MOSQUITTO_ACL = """# Noctuai v2.2.0 Least-Privilege Mosquitto MQTT ACL (NCT2-118)
+LEAST_PRIVILEGE_MOSQUITTO_ACL = """# Noctuai v2.2.0 Least-Privilege Mosquitto MQTT ACL
 # Zero '#' root wildcards on bridges, self-serve control-plane, HA watcher, or external SCADA accounts.
 
 user integrator
@@ -373,14 +373,7 @@ def generate_local_tls(
     sign_leaf_cert(certs_dir, "cluster", f"{hostname}-cluster-bus", ca_crt, ca_key, "serverAuth,clientAuth", san_csv, 0o600, force_renew=renew_leaves)
     sign_leaf_cert(certs_dir, "client", "noctuai-bridge-client", ca_crt, ca_key, "clientAuth", None, 0o600, force_renew=renew_leaves)
     sign_leaf_cert(certs_dir, "sso", f"{hostname}-sso", ca_crt, ca_key, "serverAuth", san_csv, 0o600, force_renew=renew_leaves)
-    # Compatibility copy `tls.crt`/`tls.key` for standalone-v2 gateway configs expecting `certs/tls.crt`
-    tls_crt = certs_dir / "tls.crt"
-    tls_key = certs_dir / "tls.key"
-    if renew_leaves or not (tls_crt.exists() and tls_key.exists()):
-        shutil.copy2(certs_dir / "gateway.crt", tls_crt)
-        shutil.copy2(certs_dir / "gateway.key", tls_key)
-        os.chmod(tls_crt, 0o644)
-        os.chmod(tls_key, 0o600)
+    # Note: `gateway.crt` / `gateway.key` (0600 101:101) are authoritative; no duplicate root-owned `tls.key` copy is created.
 
 
 def main() -> None:
@@ -439,6 +432,8 @@ def main() -> None:
             "cafile /mosquitto/certs/ca.crt\n"
             "certfile /mosquitto/certs/mqtt.crt\n"
             "keyfile /mosquitto/certs/mqtt.key\n"
+            "tls_version tlsv1.2\n"
+            "ciphers ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256\n"
             "require_certificate true\n"
             "use_identity_as_username false\n"
             "allow_anonymous false\n"

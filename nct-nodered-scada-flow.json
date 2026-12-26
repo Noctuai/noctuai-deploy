@@ -2,8 +2,8 @@
   {
     "id": "nct_tab_scada",
     "type": "tab",
-    "label": "Noctuai SCADA / IEC-104 Bridge (Template)",
-    "info": "Reference Node-RED flow subscribing to Noctuai Dual-Tier MQTT v2 (mTLS :8883), filtering maintenanceMuted events, logging every transition for historian audit, and forwarding active alarms to downstream PLC / IEC 60870-5-104 / DATEX II gateways. Wire strictly to operator pre-alarms, never directly to autonomous deluge release valves."
+    "label": "Noctuai SCADA / IEC-104 Mapping Stub (Template)",
+    "info": "Reference Node-RED mapping template subscribing to Noctuai Dual-Tier MQTT v2 (mTLS :8883, persistent QoS 1 session), filtering maintenanceMuted events, and outputting normalized JSON ready to wire into your site IEC 60870-5-104 / DATEX II driver node (no built-in driver included). Wire strictly to operator pre-alarms, never directly to autonomous deluge release valves."
   },
   {
     "id": "nct_tls_cfg",
@@ -15,7 +15,7 @@
     "certname": "",
     "keyname": "",
     "caname": "",
-    "servername": "nct-mosquitto",
+    "servername": "<SET_BROKER_SAN_OR_HOSTNAME>",
     "verifyservercert": true
   },
   {
@@ -29,7 +29,7 @@
     "usetls": true,
     "protocolVersion": "4",
     "keepalive": "15",
-    "cleansession": true
+    "cleansession": false
   },
   {
     "id": "nct_mqtt_events",

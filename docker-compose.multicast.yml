@@ -1,4 +1,4 @@
-# Noctuai RTSP UDP Multicast (`IGMPv2/v3`) Dual-NIC Tunnel Overlay (`docker-compose.multicast.yml`, `v2.2.0`, `NCT2-118`)
+# Noctuai RTSP UDP Multicast (`IGMPv2/v3`) Dual-NIC Tunnel Overlay (`docker-compose.multicast.yml`, `v2.2.0`)
 # Attaches an isolated L2 `macvlan` interface bound strictly to `NIC 1` (`MULTICAST_CAMERA_NIC`, e.g. `eth1` or `ens1f0.110`)
 # ONLY to `nct-vision-engine` GPU workers so Active-Active HA tunnel nodes (`node-a` + `node-b`) can subscribe to
 # `239.0.0.0/8` RTSP UDP multicast streams (`rtsp://<cam>/stream2?transport=multicast` or `ENGINE_RTSP_TRANSPORT=udp_multicast`)
@@ -16,8 +16,7 @@
 
 services:
   nct-vision-engine:
-    networks:
-      - default
+    networks: !override
       - nct-internal
       - nct-data
       - nct-cam-multicast
@@ -26,8 +25,7 @@ services:
 
   nct-vision-engine-gpu1:
     profiles: ["multi-gpu"]
-    networks:
-      - default
+    networks: !override
       - nct-internal
       - nct-data
       - nct-cam-multicast
@@ -36,8 +34,7 @@ services:
 
   nct-vision-engine-gpu2:
     profiles: ["gpu4"]
-    networks:
-      - default
+    networks: !override
       - nct-internal
       - nct-data
       - nct-cam-multicast
@@ -46,8 +43,7 @@ services:
 
   nct-vision-engine-gpu3:
     profiles: ["gpu4"]
-    networks:
-      - default
+    networks: !override
       - nct-internal
       - nct-data
       - nct-cam-multicast

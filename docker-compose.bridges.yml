@@ -116,8 +116,10 @@ services:
       NCT_MODBUS_STANDBY_WATCHDOG_ZERO: "${NCT_MODBUS_STANDBY_WATCHDOG_ZERO:-true}"
       SUPPRESS_ON_MAINTENANCE_MUTE: "true"
       LEADER_LEASE_SECONDS: "10"
+    # Loopback-only default for tcp_server mode (set MODBUS_HOST_PORT=502 for PLCs locked to :502).
+    # In outbound-only MODBUS_MODE=client_coils deployments, comment out `ports:` to publish 0 host ports.
     ports:
-      - "${MODBUS_BIND_IP:-127.0.0.1}:${MODBUS_HOST_PORT:-1502}:${MODBUS_SERVER_PORT:-1502}" # Set MODBUS_HOST_PORT=502 for legacy PLCs locked to :502
+      - "${MODBUS_BIND_IP:-127.0.0.1}:${MODBUS_HOST_PORT:-1502}:${MODBUS_SERVER_PORT:-1502}"
     volumes:
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
       - ${MODBUS_MQTT_CLIENT_CERT:-./certs/client.crt}:/etc/noctuai/certs/client.crt:ro

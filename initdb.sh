@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Noctuai PostgreSQL 16.16-alpine Least-Privilege Database Bootstrap (`/docker-entrypoint-initdb.d/initdb.sh`, `v2.2.0`, `NCT2-118`)
+# Noctuai PostgreSQL 16.16-alpine Least-Privilege Database Bootstrap (`/docker-entrypoint-initdb.d/initdb.sh`, `v2.2.0`)
 # Supports both standard env vars (`APP_PASSWORD`, `FLYWAY_PASSWORD`) and `0400` file-backed secrets (`APP_PASSWORD_FILE`, `FLYWAY_PASSWORD_FILE`).
 set -euo pipefail
 
