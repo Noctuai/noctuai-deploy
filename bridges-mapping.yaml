@@ -67,3 +67,17 @@ mappings:
     modbusCoil: 22                 # Coil 00022 -> PLC Ventilation Zone VZ-14B (KM 14+255..14+315)
     holdingRegisterConfidence: 40022
     genetecCustomEventGuid: "00000000-0000-0000-0000-000000000122"
+
+  # 4. Optional Two-Tier Tunnel Corroboration Escalation (`requireCrossValidation: true`)
+  # Coil 00021 above fires immediately on single-camera detection (safety-first OR Pre-Alarm), while
+  # Coil 00121 / BVMS VI 121 below latches ONLY when an adjacent overlapping camera (`crossValidatedBy` non-empty)
+  # corroborates the plume (Priority-1 Confirmed Pair Alarm):
+  - cameraId: "cam-14"
+    externalStreamId: "b2200014-7d31-4e8b-8a20-000000000014"
+    description: "North Bore KM 14+200 Confirmed 2-Camera Pair Escalation (Priority-1)"
+    analytic: "FireSmokeTunnel"
+    subZone: "bore-north-km14-near"
+    requireCrossValidation: true
+    bvmsVirtualInput: 121
+    modbusCoil: 121                # Coil 00121 -> latches strictly when crossValidatedBy is non-empty
+    holdingRegisterConfidence: 40121

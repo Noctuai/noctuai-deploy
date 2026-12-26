@@ -19,20 +19,26 @@ print_firewall_rules() {
   local _fw_subnet="$(grep -m1 '^NCT_INTERNAL_SUBNET=' "${ROOT_DIR}/.env" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || true)"
   _fw_subnet="${_fw_subnet:-172.29.40.0/24}"
   cat <<FWEOF
-# Noctuai Air-Gap Dual-NIC OT Egress Lockdown (DOCKER-USER iptables reference)
+# Noctuai Air-Gap Dual-NIC OT Egress Lockdown (DOCKER-USER -> NOCTUAI_EGRESS chain BEFORE Docker's trailing RETURN)
 # Active internal bridge subnet (from .env NCT_INTERNAL_SUBNET): ${_fw_subnet}
 # Replace <NIC1_CAM>, <NIC2_OT>, and <PLC_MASTER_IP> with your host interfaces/IPs:
-iptables -I DOCKER-USER -i <NIC1_CAM> -m conntrack --ctstate NEW -j DROP
-iptables -I DOCKER-USER -s ${_fw_subnet} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC1_CAM> -p tcp -m multiport --dports 554,322 -j ACCEPT
-iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC1_CAM> -d 224.0.0.0/4 -p udp -j ACCEPT
-iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC2_OT> -p tcp -m multiport --dports 4840,4590,5322,8883,9090,50051 -j ACCEPT
-iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC2_OT> -p tcp --dport 502 -j ACCEPT
-# Optional: uncomment if using Milestone MIP REST API or OIDC/SSO IdP over HTTPS :443 on NIC 2:
-# iptables -A DOCKER-USER -s ${_fw_subnet} -o <NIC2_OT> -p tcp --dport 443 -j ACCEPT
-iptables -A DOCKER-USER -s ${_fw_subnet} -j DROP
+iptables -N NOCTUAI_EGRESS 2>/dev/null || true
+iptables -F NOCTUAI_EGRESS
+iptables -C DOCKER-USER -j NOCTUAI_EGRESS 2>/dev/null || iptables -I DOCKER-USER 1 -j NOCTUAI_EGRESS
+iptables -A NOCTUAI_EGRESS -i <NIC1_CAM> -m conntrack --ctstate NEW -j DROP
 # If using --bridges=modbus-server (:1502/:502), restrict inbound PLC Master source IP on NIC 2:
-iptables -I DOCKER-USER -i <NIC2_OT> -p tcp --dport 1502 ! -s <PLC_MASTER_IP> -j DROP
+iptables -A NOCTUAI_EGRESS -i <NIC2_OT> -p tcp -m multiport --dports 1502,502 ! -s <PLC_MASTER_IP> -j DROP
+iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC1_CAM> -p tcp -m multiport --dports 554,322 -j ACCEPT
+iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC1_CAM> -d 224.0.0.0/4 -p udp -j ACCEPT
+iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -p tcp -m multiport --dports 4840,4590,5322,8883,9090,50051 -j ACCEPT
+iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -p tcp --dport 502 -j ACCEPT
+# Optional: uncomment if using Milestone MIP REST API or OIDC/SSO IdP over HTTPS :443 on NIC 2:
+# iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -o <NIC2_OT> -p tcp --dport 443 -j ACCEPT
+iptables -A NOCTUAI_EGRESS -s ${_fw_subnet} -j DROP
+iptables -A NOCTUAI_EGRESS -j RETURN
+# Verify NOCTUAI_EGRESS sits at line 1 BEFORE Docker's trailing RETURN:
+# iptables -L DOCKER-USER -v -n --line-numbers && iptables -L NOCTUAI_EGRESS -v -n --line-numbers
 # Persist rules across reboots via iptables-persistent / netfilter-persistent (Debian/Ubuntu) or nftables.service (RHEL).
 # Note: --multicast (macvlan on NIC 1) bypasses host DOCKER-USER; enforce equivalent L2/L3 switch-port ACLs on NIC 1.
 FWEOF

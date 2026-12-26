@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Noctuai On-Premise Bootstrap — CSPRNG Secrets, Least-Privilege MQTT ACLs, `0400` Secret Files & Local X.509 CA/TLS Generator (`v2.2.1`).
+"""Noctuai On-Premise Bootstrap — CSPRNG Secrets, Least-Privilege MQTT ACLs, `0400` Secret Files & Local X.509 CA/TLS Generator (`v2.2.0`).
 
 Runs strictly locally during initial installation (`install-online.sh` or `load-airgap-images.sh`).
 Makes zero network calls and generates:
