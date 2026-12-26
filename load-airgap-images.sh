@@ -75,7 +75,7 @@ PARTNER_CONTACT=""
 PRINT_FIREWALL_RULES="false"
 DRY_RUN="false"
 ALLOW_UNSIGNED="false"
-USE_SECRETS_FILES="false"
+USE_SECRETS_FILES="true"
 ENABLE_MULTICAST="false"
 ENABLE_HA="false"
 ENABLE_SSO="false"
@@ -192,6 +192,10 @@ while [[ $# -gt 0 ]]; do
       USE_SECRETS_FILES="true"
       shift 1
       ;;
+    --no-secrets-files)
+      USE_SECRETS_FILES="false"
+      shift 1
+      ;;
     --multicast)
       ENABLE_MULTICAST="true"
       shift 1
@@ -209,7 +213,7 @@ while [[ $# -gt 0 ]]; do
       shift 1
       ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --dry-run, --sso, --tunnel, --secrets-files, --multicast, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --dry-run, --sso, --tunnel, --secrets-files, --no-secrets-files, --multicast, --allow-unsigned)" >&2
       exit 2
       ;;
   esac

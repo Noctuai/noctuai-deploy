@@ -12,7 +12,7 @@ x-logging: &default-logging
 services:
   nct-backend:
     ports:
-      - "${GATEWAY_BIND_IP:-127.0.0.1}:${NCT_CLUSTER_BUS_PORT:-50051}:50051"
+      - "${CLUSTER_BIND_IP:-${GATEWAY_BIND_IP:-127.0.0.1}}:${NCT_CLUSTER_BUS_PORT:-50051}:50051"
     environment:
       NCT_HA_MODE: "active_active"
       NCT_NODE_ID: "${NCT_NODE_ID:-node-a}"

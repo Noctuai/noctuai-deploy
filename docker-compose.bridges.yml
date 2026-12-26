@@ -6,6 +6,7 @@
 #   Outbound-only relays (0 host ports): docker compose -f docker-compose.yml -f docker-compose.bridges.yml --profile modbus up -d
 #   PLC Master TCP Slave (:1502/:502):   docker compose -f docker-compose.yml -f docker-compose.bridges.yml --profile modbus-server up -d
 #   VMS bridges:                         docker compose -f docker-compose.yml -f docker-compose.bridges.yml --profile bvms up -d
+# Note: optional bridge containers follow independent semantic image tags (`:2.1.0`, `@sha256:`-pinned in `images.sha256`) within the `v2.2.0` platform release.
 
 x-logging: &default-logging
   driver: "json-file"
