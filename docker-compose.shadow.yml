@@ -1,13 +1,14 @@
 # Noctuai — Zero-Impact 30-Day Evaluation Visual Web UI Shadow-Mode (`docker-compose.shadow.yml`)
 # Mutes ALL external VMS (:9090 / MIP), SCADA relays, Modbus coils, SMTP, and messenger outputs
-# while keeping the local https://<HOST_IP>:8443 Web UI active with live annotated bbox JPEGs,
-# an explicit "SHADOW EVALUATION — OUTPUTS MUTED" operator banner, and 1-click export of the
+# while keeping the local Web UI active with live annotated bbox JPEGs, an explicit
+# "SHADOW EVALUATION — EXTERNAL OUTPUTS MUTED" operator banner, and 1-click export of the
 # 30-Day Shadow-Mode Trial / SAT Summary PDF (`GET /api/v2/reports/shadow-summary.pdf`).
-#
-# Full Visual Web UI Shadow-Mode:
-#   docker compose -f docker-compose.yml -f docker-compose.shadow.yml up -d
-# Optional isolated CLI worker alongside an existing stack:
-#   docker compose -f docker-compose.yml -f docker-compose.shadow.yml --profile shadow-cli up -d nct-vision-engine-shadow
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "${DOCKER_LOG_MAX_SIZE:-50m}"
+    max-file: "${DOCKER_LOG_MAX_FILE:-5}"
 
 services:
   nct-backend:
@@ -31,6 +32,21 @@ services:
     environment:
       ENGINE_OPERATING_MODE: "shadow"
 
+  nct-vision-engine-gpu1:
+    profiles: !override ["multi-gpu"]
+    environment:
+      ENGINE_OPERATING_MODE: "shadow"
+
+  nct-vision-engine-gpu2:
+    profiles: !override ["gpu3", "gpu4"]
+    environment:
+      ENGINE_OPERATING_MODE: "shadow"
+
+  nct-vision-engine-gpu3:
+    profiles: !override ["gpu4"]
+    environment:
+      ENGINE_OPERATING_MODE: "shadow"
+
   # Explicit bridge-muting overrides so live SCADA coils, BVMS Virtual Inputs, and Genetec Custom Events
   # CANNOT fire even when `docker-compose.bridges.yml` is layered during 30-Day Shadow-Mode SAT:
   nct-bvms-bridge:
@@ -51,6 +67,12 @@ services:
       NCT_SHADOW_MODE: "true"
       NCT_SUPPRESS_EXTERNAL_OUTPUTS: "true"
 
+  nct-modbus-server:
+    profiles: ["modbus-server"]
+    environment:
+      NCT_SHADOW_MODE: "true"
+      NCT_SUPPRESS_EXTERNAL_OUTPUTS: "true"
+
   nct-vision-engine-shadow:
     image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.3@sha256:34ec32852bcdaaf68a13c8fa29371a0c50c9fc1ff977fcb888ee4686a10f9a3d}
     profiles: ["shadow-cli"]
@@ -60,10 +82,10 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    networks: ["nct-internal"]
     cpus: "2.0"
     mem_limit: 3g
     shm_size: "128m"
+    logging: *default-logging
     environment:
       ENGINE_OPERATING_MODE: "shadow"
       ENGINE_GPU_DEVICE_ID: "${NVIDIA_GPU_ID:-0}"
@@ -71,16 +93,17 @@ services:
     command:
       - "run-shadow"
       - "--manifest"
-      - "/opt/noctuai/models/manifest.json"
+      - "/models/manifest.json"
       - "--streams-json"
-      - "/run/noctuai/license/shadow_streams.json"
+      - "/data/self-serve/shadow_streams.json"
       - "--license-key-file"
-      - "/run/noctuai/license/license.key"
+      - "/data/self-serve/license.key"
       - "--diagnostic-log"
       - "/var/log/noctuai/shadow_events.jsonl"
+      - "--require-encrypted-models"
     volumes:
-      - ./models:/opt/noctuai/models:ro
-      - ./self-serve:/run/noctuai/license:ro
+      - ${NCT_VISION_MODELS_HOST_DIR:-./models}:/models:ro
+      - ./self-serve:/data/self-serve:ro
       - nct_vision_shadow_logs:/var/log/noctuai
     deploy:
       resources:
@@ -89,11 +112,6 @@ services:
             - driver: nvidia
               device_ids: ["${NVIDIA_GPU_ID:-0}"]
               capabilities: [gpu, video]
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
-        max-file: "3"
 
 volumes:
   nct_vision_shadow_logs:

@@ -1,0 +1,474 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://noctuai.com/downloads/noctuai-v2.2.0-openvex.json",
+  "author": "Noctuai Sp. z o.o. Security Engineering <security@noctuai.com>",
+  "role": "Software Vendor",
+  "timestamp": "2026-12-26T16:40:00Z",
+  "version": 1,
+  "tooling": "aquasec/trivy:0.62.1 + Noctuai Release Security Gate (v2.2.0)",
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2025-69720",
+        "description": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution."
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libtinfo6@6.5%2B20250216-2?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/ncurses-base@6.5%2B20250216-2?arch=all&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/ncurses-bin@6.5%2B20250216-2?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libncursesw6, libtinfo6, ncurses-base, ncurses-bin) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119373",
+        "description": "sqlite: sqlite: Denial of service via heap-based buffer overflow in FTS5"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libsqlite3-0) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119374",
+        "description": "sqlite: sqlite: Arbitrary code execution via corrupted FTS5 index"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libsqlite3-0) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119379",
+        "description": "sqlite: sqlite: Arbitrary code execution via crafted session changesets"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libsqlite3-0) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119586",
+        "description": "sqlite: sqlite: Arbitrary command execution via .recover command"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libsqlite3-0) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146838",
+        "description": "glibc: glibc: Arbitrary code execution via buffer overflow in character conversion routines"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "inline_mitigations_already_exist",
+      "impact_statement": "Upstream Debian 13 base OS library (libc-bin, libc6) carries no published vendor fix (fixableCriticalHigh=0). The optional nct-prompt-worker container (NCT_STAGE3_MODE=off by default) has 0 published host ports, runs non-root (UID 10001), read_only=true, cap_drop=ALL on internal-only nct-data, and accepts strictly internal loopback/service-plane image-crop inference requests from nct-vision-engine."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-154739",
+        "description": "sqlite: SQLite: Arbitrary code execution via heap buffer overflow in FTS5 NEAR queries"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libsqlite3-0) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-154740",
+        "description": "sqlite: sqlite: Arbitrary code execution via heap buffer overflow in FTS5"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libsqlite3-0) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-16742",
+        "description": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libsystemd0@257.13-1~deb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libudev1@257.13-1~deb13u1?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libsystemd0, libudev1) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-54369",
+        "description": "acl: Symlink traversal privilege escalation via libacl functions"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libacl1@2.3.2-2%2Bb1?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (libacl1) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-76642",
+        "description": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8&epoch=1"
+            },
+            {
+              "@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8&epoch=1"
+            },
+            {
+              "@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (bsdutils, libblkid1, liblastlog2-2, libmount1, libsmartcols1, libuuid1, login, mount, util-linux) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78408",
+        "description": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8&epoch=1"
+            },
+            {
+              "@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8&epoch=1"
+            },
+            {
+              "@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (bsdutils, libblkid1, liblastlog2-2, libmount1, libsmartcols1, libuuid1, login, mount, util-linux) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78409",
+        "description": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8&epoch=1"
+            },
+            {
+              "@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8&epoch=1"
+            },
+            {
+              "@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (bsdutils, libblkid1, liblastlog2-2, libmount1, libsmartcols1, libuuid1, login, mount, util-linux) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78410",
+        "description": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8&epoch=1"
+            },
+            {
+              "@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8&epoch=1"
+            },
+            {
+              "@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            },
+            {
+              "@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (bsdutils, libblkid1, liblastlog2-2, libmount1, libsmartcols1, libuuid1, login, mount, util-linux) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-91094",
+        "description": "dpkg: dpkg: Arbitrary file modification or deletion via symlink traversal in quilt packages"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/dpkg@1.22.22?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (dpkg) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-9538",
+        "description": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker",
+          "identifiers": {
+            "purl": "pkg:oci/nct-prompt-worker@sha256:984c643ba45740b5424c061e6ae11e273a970027213cc38ba0d3dbfc93c92339?repository_url=registry.noctuai.com/nct/nct-prompt-worker"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Upstream Debian 13 OS package(s) (perl-base) carry no published vendor fix (fixableCriticalHigh=0) and are not invoked by the nct-prompt-worker inference runtime. Container is opt-in (NCT_STAGE3_MODE=off by default), executes non-root (UID 10001) with read_only=true, cap_drop=ALL, no-new-privileges=true, 0 host ports, on internal-only nct-data."
+    }
+  ]
+}

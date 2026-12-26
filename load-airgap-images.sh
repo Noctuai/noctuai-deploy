@@ -95,7 +95,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --bridges=*)
       BRIDGE_PROFILES="${1#--bridges=}"
-      [[ -n "$BRIDGE_PROFILES" ]] || { echo "--bridges= requires comma-separated profiles (bvms,genetec,modbus,all-bridges)" >&2; exit 2; }
+      [[ -n "$BRIDGE_PROFILES" ]] || { echo "--bridges= requires comma-separated profiles (bvms,genetec,modbus,modbus-server,all-bridges)" >&2; exit 2; }
       shift 1
       ;;
     --bridges)
@@ -132,7 +132,7 @@ while [[ $# -gt 0 ]]; do
       shift 1
       ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,genetec], --ha, --sso, --tunnel, --secrets-files, --multicast, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --sso, --tunnel, --secrets-files, --multicast, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
@@ -144,8 +144,8 @@ if [[ -n "$BRIDGE_PROFILES" ]]; then
   IFS=',' read -r -a _PROFS <<< "$BRIDGE_PROFILES"
   for _p in "${_PROFS[@]}"; do
     case "$_p" in
-      bvms|genetec|modbus|all-bridges) COMPOSE_BRIDGE_ARGS+=(--profile "$_p") ;;
-      *) echo "Unsupported bridge profile: $_p (valid: bvms, genetec, modbus, all-bridges)" >&2; exit 2 ;;
+      bvms|genetec|modbus|modbus-server|all-bridges) COMPOSE_BRIDGE_ARGS+=(--profile "$_p") ;;
+      *) echo "Unsupported bridge profile: $_p (valid: bvms, genetec, modbus, modbus-server, all-bridges)" >&2; exit 2 ;;
     esac
   done
 fi

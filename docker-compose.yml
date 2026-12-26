@@ -113,6 +113,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: "kafka:19092"
       LOG_PATH: /var/log/noctuai
       NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
+      NCT_PARTNER_CONTACT_LABEL: "${NCT_PARTNER_CONTACT_LABEL:-}"
       NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@noctuai.com}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
@@ -134,10 +135,12 @@ services:
       MILESTONE_MIP_REST_URL: "${MILESTONE_MIP_REST_URL:-}"
       MILESTONE_MIP_CLIENT_ID: "${MILESTONE_MIP_CLIENT_ID:-}"
       MILESTONE_MIP_CLIENT_SECRET: "${MILESTONE_MIP_CLIENT_SECRET:-}"
+      MILESTONE_TLS_CA_CERT: "${MILESTONE_TLS_CA_CERT:-/etc/noctuai/certs/milestone-ca.crt}"
     read_only: true
     volumes:
       - ./self-serve:/run/noctuai/license:ro
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
+      - ${MILESTONE_TLS_CA_CERT_HOST:-./certs/ca.crt}:/etc/noctuai/certs/milestone-ca.crt:ro
       - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
       - ./certs/client.key:/etc/noctuai/certs/client.key:ro
       - ./certs/cluster.crt:/etc/noctuai/certs/cluster.crt:ro
@@ -258,7 +261,7 @@ services:
       NCT_CLUSTER_BUS_TLS_KEY: "/etc/noctuai/certs/client.key"
       NCT_CROSS_GPU_CORROBORATION: "${NCT_CROSS_GPU_CORROBORATION:-true}"
       CAMERA_SHARD_INDEX: "1"
-      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:?Set CAMERA_SHARD_TOTAL=2 (or 4 with gpu4) in .env when enabling multi-gpu}"
+      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:?Set CAMERA_SHARD_TOTAL=2 (multi-gpu), 3 (gpu3), or 4 (gpu4) in .env when enabling multi-gpu}"
     deploy:
       resources:
         reservations:
@@ -276,10 +279,10 @@ services:
       - nct_vision_gpu1_tmp:/tmp
       - nct_vision_gpu1_logs:/var/log/noctuai
 
-  # Optional Multi-GPU Workers for 4× passive single-slot NVIDIA L4 72 W (2U) or 4× RTX A4500 (4U) (--profile multi-gpu --profile gpu4; set CAMERA_SHARD_TOTAL=4 in .env)
+  # Optional Multi-GPU Workers for 3× (`--profile multi-gpu --profile gpu3`, CAMERA_SHARD_TOTAL=3) or 4× (`--profile multi-gpu --profile gpu4`, CAMERA_SHARD_TOTAL=4) NVIDIA L4 / RTX A4500 GPUs
   nct-vision-engine-gpu2:
     image: ${NCT_VISION_ENGINE_IMAGE:-registry.noctuai.com/nct/nct-vision-engine:4.0.3@sha256:34ec32852bcdaaf68a13c8fa29371a0c50c9fc1ff977fcb888ee4686a10f9a3d}
-    profiles: ["gpu4"]
+    profiles: ["gpu3", "gpu4"]
     restart: always
     hostname: nct-vision-engine-gpu2
     user: "10001:10001"
@@ -310,7 +313,7 @@ services:
       NCT_CLUSTER_BUS_TLS_KEY: "/etc/noctuai/certs/client.key"
       NCT_CROSS_GPU_CORROBORATION: "${NCT_CROSS_GPU_CORROBORATION:-true}"
       CAMERA_SHARD_INDEX: "2"
-      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:?Set CAMERA_SHARD_TOTAL=4 in .env when enabling gpu4}"
+      CAMERA_SHARD_TOTAL: "${CAMERA_SHARD_TOTAL:?Set CAMERA_SHARD_TOTAL=3 (gpu3) or 4 (gpu4) in .env}"
     deploy:
       resources:
         reservations:
@@ -459,6 +462,7 @@ services:
     environment:
       NCT_AIRGAP_MODE: "${NCT_AIRGAP_MODE:-1}"
       NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
+      NCT_PARTNER_CONTACT_LABEL: "${NCT_PARTNER_CONTACT_LABEL:-}"
       NCT_MCP_ENABLED: "${NCT_MCP_ENABLED:-false}"
       NCT_MCP_ALLOW_SNAPSHOTS: "${NCT_MCP_ALLOW_SNAPSHOTS:-false}"
       NCT_VLM_BACKEND: "local_only"
@@ -501,6 +505,7 @@ services:
     logging: *default-logging
     environment:
       NCT_PARTNER_MANAGED: "${NCT_PARTNER_MANAGED:-false}"
+      NCT_PARTNER_CONTACT_LABEL: "${NCT_PARTNER_CONTACT_LABEL:-}"
     volumes:
       - nct_frontend_tmp:/tmp
 

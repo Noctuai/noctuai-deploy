@@ -8,7 +8,7 @@
   "previousReleaseFixableCriticalHigh": 0,
   "previousReleaseTotalCritical": 63,
   "v200BaselineFixableCriticalHigh": 1393,
-  "disclosurePolicy": "Verified CycloneDX 1.5 transitive dependencies and exact Trivy 0.62.1 severity totals for v2.2.0 (0 fixable CRITICAL/HIGH and 0 total CRITICAL CVEs across all 16 of 16 shipped containers; down -100.0% total CRITICAL vs v2.1.0: 63 -> 0; down -97.3% total HIGH vs v2.1.0: 1943 -> 53). Full per-CVE JSONs and OpenVEX tickets under Mutual NDA via security@noctuai.com.",
+  "disclosurePolicy": "Verified CycloneDX 1.5 transitive dependencies and exact Trivy 0.62.1 severity totals for v2.2.0 (0 fixable CRITICAL/HIGH and 0 total CRITICAL CVEs across all 16 of 16 shipped containers; down -100.0% total CRITICAL vs v2.1.0: 63 -> 0; down -97.3% total HIGH vs v2.1.0: 1943 -> 53). Machine-readable non-NDA OpenVEX v0.2.0 JSON covering all 53 unfixable Debian 13 OS HIGH entries in opt-in nct-prompt-worker:2.0.1 is published at /downloads/noctuai-v2.2.0-openvex.json; full raw MEDIUM/LOW per-CVE JSON scans ship under Mutual NDA via security@noctuai.com.",
   "totalsAcross16Images": {
     "imageComponentObservations": 2324,
     "uniqueTransitiveComponents": 1426,

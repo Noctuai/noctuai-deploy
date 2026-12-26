@@ -35,11 +35,13 @@ if [[ -n "${FLYWAY_USER:-}" && -n "${FLYWAY_PASSWORD:-}" ]]; then
   psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname "${POSTGRES_DB:-noctuai}" \
     -v flyway_user="$FLYWAY_USER" \
     -v flyway_password="$FLYWAY_PASSWORD" \
-    -v app_db="$APP_DB" <<-'EOSQL'
+    -v app_db="$APP_DB" \
+    -v reporting_db="$REPORTING_DB" <<-'EOSQL'
     SELECT format('CREATE ROLE %I LOGIN PASSWORD %L NOCREATEDB NOSUPERUSER NOCREATEROLE', :'flyway_user', :'flyway_password')
     WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'flyway_user') \gexec
 
     SELECT format('GRANT ALL PRIVILEGES ON DATABASE %I TO %I', :'app_db', :'flyway_user') \gexec
+    SELECT format('GRANT ALL PRIVILEGES ON DATABASE %I TO %I', :'reporting_db', :'flyway_user') \gexec
 EOSQL
 fi
 

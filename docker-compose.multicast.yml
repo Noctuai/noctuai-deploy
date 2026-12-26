@@ -24,7 +24,7 @@ services:
       ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-udp_multicast}"
 
   nct-vision-engine-gpu1:
-    profiles: ["multi-gpu"]
+    profiles: !override ["multi-gpu"]
     networks: !override
       - nct-internal
       - nct-data
@@ -33,7 +33,7 @@ services:
       ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-udp_multicast}"
 
   nct-vision-engine-gpu2:
-    profiles: ["gpu4"]
+    profiles: !override ["gpu3", "gpu4"]
     networks: !override
       - nct-internal
       - nct-data
@@ -42,7 +42,7 @@ services:
       ENGINE_RTSP_TRANSPORT: "${ENGINE_RTSP_TRANSPORT:-udp_multicast}"
 
   nct-vision-engine-gpu3:
-    profiles: ["gpu4"]
+    profiles: !override ["gpu4"]
     networks: !override
       - nct-internal
       - nct-data
@@ -55,6 +55,7 @@ networks:
     driver: bridge
   nct-data:
     driver: bridge
+    internal: true
   nct-cam-multicast:
     driver: macvlan
     driver_opts:

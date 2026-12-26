@@ -28,8 +28,8 @@ sha256sum -c DOWNLOADS.sha256
 
 | File | Description |
 | :--- | :--- |
-| `docker-compose.yml` | Hardened 10-service non-root stack (`read_only: true`, `cap_drop: ALL`, `no-new-privileges`, zero `docker.sock`, HTTPS `:8443` & least-privilege MQTT mTLS `:8883` with per-service ACLs, `--profile prompt-ai` with `NVIDIA_VLM_GPU_ID`, `--profile multi-gpu` / `gpu4`) |
-| `docker-compose.bridges.yml` | Vendor-maintained OT bridge containers for **Bosch BVMS** (`OPC UA :4840` / `RCP+ :5322`), **Genetec WebSDK**, and **Modbus TCP** (`:1502` PLC Slave or `ADAM-6060` / `ioLogik` relays) |
+| `docker-compose.yml` | Hardened 10-service non-root stack (`read_only: true`, `cap_drop: ALL`, `no-new-privileges`, zero `docker.sock`, HTTPS `:8443` & least-privilege MQTT mTLS `:8883` with per-service ACLs, `MILESTONE_TLS_CA_CERT` & `NCT_PARTNER_CONTACT_LABEL`, `--profile prompt-ai` with `NVIDIA_VLM_GPU_ID`, `--profile multi-gpu` / `gpu3` / `gpu4`) |
+| `docker-compose.bridges.yml` | Vendor-maintained OT bridge containers for **Bosch BVMS** (`OPC UA :4840` / `RCP+ :5322`), **Genetec WebSDK**, and **Modbus TCP** (`--profile modbus` `client_coils` with `0` host ports; opt-in `--profile modbus-server` `tcp_server` on `:1502/:502`) |
 | `bridges-mapping.yaml` | Declarative FAT/SAT I/O matrix mapping camera UUIDs & longitudinal tunnel near/far sub-zones to BVMS Virtual Inputs (`11..511`, `VI 512` fault) and PLC Modbus Coils (`00011..00522`, 512 zones) |
 | `docker-compose.shadow.yml` | Zero-impact **30-Day Visual Web UI Shadow-Mode** (`0` VMS/SCADA/Modbus/messenger writes, including explicit bridge-muting overrides across `nct-bvms-bridge`, `nct-genetec-bridge`, and `nct-modbus-bridge`, + live `:8443` bbox UI + 1-click SAT Summary PDF export) |
 | `docker-compose.ha.yml` | Dual-Hot `Active-Active` HA cluster deduplication overlay (`10 s` MQTT Leader Lease + `:50051` mTLS cross-node bus) |
@@ -38,7 +38,7 @@ sha256sum -c DOWNLOADS.sha256
 | `docker-compose.sso.secrets.yml` | Optional companion file-backed secrets overlay for `docker-compose.sso.yml` (`0400` UID `65532:65532` `oidc_client_secret` & `oauth2_cookie_secret` without `profiles:` blackhole in any `-f` order) |
 | `docker-compose.multicast.yml` | Optional `macvlan` NIC 1 UDP Multicast camera-VLAN overlay for high-density RTSP multicast feeds |
 | `install-online.sh` / `load-airgap-images.sh` | Root-once host UID/GID alignment (`10001/101/1883/999/1000/65532`), CSPRNG secret & fail-closed per-service `0600` 397-day RSA-3072 SAN TLS + distinct per-bridge mTLS client cert generation (`bvms-client`, `genetec-client`, `modbus-client`), `--ca-dir` HA enrollment / offline-CA leaf renewal, `--bridges`, `--ha`, `--sso`, `--tunnel` (`3.2 FPS`), `--secrets-files`, explicit opt-in Stage-3 (`--stage3 off|on|auto`, default `off` for `0 C / 0 H` across all `15/15` active containers; `--stage3 on` auto-clamps single-GPU `ENGINE_MAX_STREAMS`), and pre-`docker load` `images.sha256` verification |
-| `images.sha256`, `sbom-sample.cdx.json` & `noctuai-v2.2.0-trivy-vex-summary.json` | Immutable OCI registry `@sha256:` manifest digests (all 16 images), air-gap `.tar.zst` tarball checksums, CycloneDX 1.5 SBOM, and Trivy 0.62.1 VEX summary (`16/16` containers at `0` total `CRITICAL` and `0` fixable `CRITICAL/HIGH` CVEs; `15/16` at `0 C / 0 H`) |
+| `images.sha256`, `sbom-sample.cdx.json`, `noctuai-v2.2.0-trivy-vex-summary.json` & `noctuai-v2.2.0-openvex.json` | Immutable OCI registry `@sha256:` manifest digests (all 16 images), air-gap `.tar.zst` tarball checksums, CycloneDX 1.5 SBOM, Trivy 0.62.1 VEX summary (`16/16` containers at `0` total `CRITICAL` and `0` fixable `CRITICAL/HIGH` CVEs; `15/16` at `0 C / 0 H`), and machine-readable OpenVEX `v0.2.0` (`trivy image --severity CRITICAL,HIGH --vex noctuai-v2.2.0-openvex.json --exit-code 1` exits `0`) |
 
 ## License
 
