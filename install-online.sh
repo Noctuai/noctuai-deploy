@@ -90,6 +90,8 @@ ENABLE_MULTICAST="false"
 ENABLE_HA="false"
 ENABLE_SSO="false"
 ENABLE_TUNNEL="false"
+ENABLE_SHADOW="false"
+READONLY_LICENSE="false"
 GPU_SHARD_COUNT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -224,6 +226,14 @@ while [[ $# -gt 0 ]]; do
       ENABLE_TUNNEL="true"
       shift 1
       ;;
+    --shadow)
+      ENABLE_SHADOW="true"
+      shift 1
+      ;;
+    --readonly-license|--read-only-license)
+      READONLY_LICENSE="true"
+      shift 1
+      ;;
     --multi-gpu)
       GPU_SHARD_COUNT="2"
       shift 1
@@ -240,7 +250,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     *)
-      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --gpus 1|2|3|4, --multi-gpu, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --dry-run, --sso, --tunnel, --secrets-files, --no-secrets-files, --multicast, --allow-unpinned, --allow-unsigned)" >&2
+      echo "Unknown option: $1 (supported: --license-file, --license-stdin, --san, --bind-ip, --ca-dir, --stage3 off|on|auto, --gpus 1|2|3|4, --multi-gpu, --shadow, --readonly-license, --bridges[=bvms,modbus,modbus-server,genetec], --ha, --node-id, --role, --peer-ip, --ha-secret-file, --partner-managed, --partner-contact, --print-firewall-rules, --dry-run, --sso, --tunnel, --secrets-files, --no-secrets-files, --multicast, --allow-unpinned, --allow-unsigned)" >&2
       exit 2
       ;;
   esac
@@ -258,7 +268,8 @@ if [[ "$DRY_RUN" == "true" ]]; then
 Mode:             Online OCI Pull (registry.noctuai.com @sha256-pinned)
 Bind IP (NIC 2):  ${BIND_IP:-127.0.0.1 (default loopback)}
 Stage-3 Mode:     ${STAGE3_MODE_CLI:-off (default 2-stage 0 C / 0 H)}
-Tunnel Profile:   ${ENABLE_TUNNEL} | GPU Shards: ${GPU_SHARD_COUNT:-1} | Active-Active HA: ${ENABLE_HA} (${HA_ROLE:-standalone} ${HA_NODE_ID:-node-a})
+Tunnel Profile:   ${ENABLE_TUNNEL} | GPU Shards: ${GPU_SHARD_COUNT:-1} | Shadow Mode: ${ENABLE_SHADOW} | Read-Only License: ${READONLY_LICENSE}
+Active-Active HA: ${ENABLE_HA} (${HA_ROLE:-standalone} ${HA_NODE_ID:-node-a})
 OIDC SSO (:443):  ${ENABLE_SSO} | File-Backed 0400 Secrets: ${USE_SECRETS_FILES} | Multicast NIC 1: ${ENABLE_MULTICAST}
 Partner Managed:  ${PARTNER_MANAGED} ${PARTNER_CONTACT:+(${PARTNER_CONTACT})}
 Bridges Enabled:  ${BRIDGE_PROFILES:-none}
@@ -299,6 +310,7 @@ fi
 [[ "$USE_SECRETS_FILES" == "true" && -f ./docker-compose.secrets.yml ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.secrets.yml)
 [[ "$ENABLE_SSO" == "true" && "$USE_SECRETS_FILES" == "true" && -f ./docker-compose.sso.secrets.yml ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.sso.secrets.yml)
 [[ "$ENABLE_MULTICAST" == "true" && -f ./docker-compose.multicast.yml ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.multicast.yml)
+[[ "$ENABLE_SHADOW" == "true" && -f ./docker-compose.shadow.yml ]] && COMPOSE_BRIDGE_ARGS+=(-f docker-compose.shadow.yml)
 if [[ -n "$GPU_SHARD_COUNT" && "$GPU_SHARD_COUNT" != "1" ]]; then
   COMPOSE_BRIDGE_ARGS+=(--profile multi-gpu)
   [[ "$GPU_SHARD_COUNT" == "3" ]] && COMPOSE_BRIDGE_ARGS+=(--profile gpu3)
@@ -590,6 +602,10 @@ fi
 if [[ -n "$GPU_SHARD_COUNT" ]]; then
   upsert_env_var ./.env "CAMERA_SHARD_TOTAL" "$GPU_SHARD_COUNT"
   echo "Multi-GPU sharding configured (--gpus ${GPU_SHARD_COUNT}): set CAMERA_SHARD_TOTAL=${GPU_SHARD_COUNT}."
+fi
+if [[ "$READONLY_LICENSE" == "true" ]]; then
+  upsert_env_var ./.env "NCT_SELF_SERVE_LICENSE_MOUNT_MODE" "ro"
+  echo "Immutable license mount enabled (--readonly-license): set NCT_SELF_SERVE_LICENSE_MOUNT_MODE=ro."
 fi
 CUR_MAX_STREAMS="$(grep -m1 '^ENGINE_MAX_STREAMS=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || echo '32')"
 SHARD_TOTAL="$(grep -m1 '^CAMERA_SHARD_TOTAL=' ./.env 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || echo '1')"

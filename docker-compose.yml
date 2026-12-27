@@ -492,7 +492,7 @@ services:
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       ADMIN_PASSWORD_FILE: "${ADMIN_PASSWORD_FILE:-}"
     volumes:
-      - ./self-serve:/data/self-serve # rw only for Web UI license hot-reload; switch to :ro for immutable SSH-only air-gap appliances
+      - ./self-serve:/data/self-serve:${NCT_SELF_SERVE_LICENSE_MOUNT_MODE:-rw} # rw for Web UI license hot-reload & policy JSON state; pass --readonly-license (ro) for immutable SSH/GitOps-only air-gap appliances
       - ./vpa-data/output/reports:/data/reports
       - ./certs/ca.crt:/etc/noctuai/certs/ca.crt:ro
       - ./certs/client.crt:/etc/noctuai/certs/client.crt:ro
