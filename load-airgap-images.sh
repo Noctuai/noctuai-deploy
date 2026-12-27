@@ -342,7 +342,11 @@ else
 fi
 sha256sum -c ./images.sha256
 
-# Load strictly the archive filenames verified inside images.sha256 (no blind globbing)
+# Load strictly the archive filenames verified inside images.sha256 (no blind globbing).
+# When Stage-3 mode is 'off' (default), skip docker-loading the opt-in prompt-worker image so the OT host Docker
+# image store remains strictly 0 CRITICAL / 0 HIGH for host vulnerability scanners (re-run with --stage3 on to load).
+_PRELOAD_STAGE3_MODE="${STAGE3_MODE_CLI:-${NCT_STAGE3_MODE:-$(grep -m1 '^NCT_STAGE3_MODE=' "${ROOT_DIR}/.env" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]' || true)}}"
+_PRELOAD_STAGE3_MODE="${_PRELOAD_STAGE3_MODE:-off}"
 while read -r _hash _archive; do
   [[ -z "${_hash:-}" || "${_hash}" == \#* ]] && continue
   _archive="${_archive#\*}"
@@ -350,6 +354,10 @@ while read -r _hash _archive; do
   if [[ "$_archive" == /* || "$_archive" == *..* ]]; then
     echo "Refusing unsafe archive path in images.sha256: $_archive" >&2
     exit 2
+  fi
+  if [[ "$_PRELOAD_STAGE3_MODE" == "off" && ( "$_archive" == *prompt-worker* || "$_archive" == *vlm-gate* ) ]]; then
+    echo "[Noctuai Air-Gap] Skipping opt-in Stage-3 image ${_archive} (default --stage3 off keeps host Docker image store at 0 CRITICAL / 0 HIGH; pass --stage3 on to load)."
+    continue
   fi
   case "$_archive" in
     *.tar.zst) zstd -dc "./${_archive}" | docker load ;;
